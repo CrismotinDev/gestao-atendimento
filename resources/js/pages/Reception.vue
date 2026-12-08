@@ -85,17 +85,13 @@ function buildTables(reservationList: Reservation[]): ReceptionTable[] {
         return {
             id,
             capacity: storedTable?.capacity ?? 4,
-            status:
-                storedTable?.status &&
-                storedTable.status !== 'livre' &&
-                storedTable.status !== 'reservada' &&
-                storedTable.status !== 'ocupada'
-                    ? 'ocupada'
-                    : arrived
-                      ? 'ocupada'
-                      : reservation
-                        ? 'reservada'
-                        : storedTable?.status ?? 'livre',
+            status: storedTable?.status ?? (
+                arrived
+                    ? 'aguardando-atendimento'
+                    : reservation
+                      ? 'reservada'
+                      : 'livre'
+            ),
             customer: reservation?.name,
             occupiedSince: arrived ? reservation?.time : undefined,
         };
@@ -319,11 +315,13 @@ function tableStatusLabel(status: ReceptionTable['status']) {
         ? 'Livre'
         : status === 'reservada'
           ? 'Reservada'
-          : 'Ocupada';
+          : status === 'aguardando-atendimento'
+            ? 'Aguardando atendimento'
+            : 'Ocupada';
 }
 
 function releaseSelectedTable() {
-    if (!selectedTable.value || selectedTable.value.status !== 'ocupada') return;
+    if (!selectedTable.value || !['ocupada', 'aguardando-atendimento'].includes(selectedTable.value.status)) return;
 
     router.post('/mesas/' + selectedTable.value.id + '/liberar', {}, {
         preserveScroll: true,
@@ -334,7 +332,7 @@ function releaseSelectedTable() {
 }
 
 function openTransferDialog() {
-    if (!selectedTable.value || selectedTable.value.status !== 'ocupada') return;
+    if (!selectedTable.value || !['ocupada', 'aguardando-atendimento'].includes(selectedTable.value.status)) return;
 
     transferTargetTable.value = null;
     transferDialog.value = true;
@@ -501,6 +499,7 @@ const indicators = computed(() => [
         value: String(firstServiceQueue.value.length),
         icon: 'mdi-bell-ring-outline',
         color: 'error',
+        href: '/atendimento-salao',
     },
 ]);
 
@@ -521,6 +520,20 @@ const alternativeTables = computed(() =>
             !reservedTableIds.value.has(table.id),
     ),
 );
+
+const alternativeTableOptions = computed(() =>
+    alternativeTables.value.map((table) => ({
+        title: `Mesa ${table.id} - ${table.capacity} lugares`,
+        value: table.id,
+    })),
+);
+
+const selectedArrivalTableId = computed<number | null>({
+    get: () => selectedTableIds.value[0] ?? null,
+    set: (value) => {
+        selectedTableIds.value = value ? [Number(value)] : [];
+    },
+});
 
 function confirmArrival(reservation: Reservation) {
     arrivalReservation.value = reservation;
@@ -825,49 +838,38 @@ function accommodate() {
         max-width="560"
         @update:model-value="(open) => !open && cancelArrival()"
     >
-        <v-card v-if="arrivalReservation" class="pa-2">
-            <v-card-title>Confirmar chegada</v-card-title>
+        <v-card v-if="arrivalReservation" rounded="xl" class="pa-2">
+            <v-card-title class="text-h6 font-weight-bold px-4 pt-4">Confirmar chegada</v-card-title>
             <v-card-text
                 ><p class="text-body-2 text-medium-emphasis mb-4">
                     {{ arrivalReservation.name }} ·
                     {{ arrivalReservation.people }} pessoas
                 </p>
-                <div class="text-subtitle-2 mb-2">
+                <div v-if="false" class="text-subtitle-2 mb-2">
                     Selecione uma mesa compatível
                 </div>
-                <div v-if="arrivalReservation.tableId && !changingArrivalTable" class="reserved-arrival-table">
-                    <div>
-                        <strong>Mesa {{ arrivalReservation.tableId }}</strong>
-                        <small>Reservada para esta pessoa</small>
+                <div v-if="arrivalReservation.tableId && !changingArrivalTable" class="d-flex align-center justify-space-between ga-3 rounded-lg bg-surface-variant pa-3">
+                    <div class="d-flex flex-column">
+                        <strong class="text-body-1">Mesa {{ arrivalReservation.tableId }}</strong>
+                        <span class="text-caption text-medium-emphasis">Reservada para esta pessoa</span>
                     </div>
-                    <v-btn variant="tonal" size="small" color="primary" @click="changeArrivalTable">Mudar de mesa</v-btn>
+                    <v-btn variant="tonal" size="small" color="primary" class="text-none" @click="changeArrivalTable">Mudar de mesa</v-btn>
                 </div>
                 <div v-else class="text-subtitle-2 mb-2">
                     {{ arrivalReservation.tableId ? 'Escolha outra mesa compatível' : 'Selecione uma mesa compatível' }}
                 </div>
-                <div class="arrival-table-grid">
-                    <button
-                        v-for="table in changingArrivalTable ? alternativeTables : []"
-                        :key="table.id"
-                        type="button"
-                        class="arrival-table"
-                        :class="{
-                            selected: selectedTableIds.includes(table.id),
-                        }"
-                        @click="
-                            selectedTableIds = selectedTableIds.includes(
-                                table.id,
-                            )
-                                ? selectedTableIds.filter(
-                                      (id) => id !== table.id,
-                                  )
-                                : [...selectedTableIds, table.id]
-                        "
-                    >
-                        Mesa {{ table.id }}
-                        <small>{{ table.capacity }} lugares</small>
-                    </button>
-                </div>
+                <v-select
+                    v-if="changingArrivalTable"
+                    v-model="selectedArrivalTableId"
+                    :items="alternativeTableOptions"
+                    label="Mesa de destino"
+                    prepend-inner-icon="mdi-table-chair"
+                    variant="outlined"
+                    density="comfortable"
+                    clearable
+                    hide-details
+                    class="mt-1"
+                />
                 <p
                     v-if="availableTables.length === 0"
                     class="text-body-2 text-error mt-4"
@@ -899,7 +901,7 @@ function accommodate() {
             <v-card-text class="pa-4">
                 <div class="d-flex align-start ga-3">
                     <v-avatar
-                        :color="selectedTable.status === 'reservada' ? 'primary' : 'error'"
+                        :color="selectedTable.status === 'reservada' ? 'primary' : selectedTable.status === 'aguardando-atendimento' ? 'warning' : 'error'"
                         variant="tonal"
                         rounded="lg"
                         size="54"
@@ -927,7 +929,7 @@ function accommodate() {
                 <v-divider class="my-3" />
                 <div class="rounded-lg bg-surface-variant pa-3">
                     <div class="text-caption text-medium-emphasis">
-                        {{ selectedTable.status === 'reservada' ? 'AGUARDANDO CHEGADA' : 'CLIENTE ACOMODADO' }}
+                        {{ selectedTable.status === 'reservada' ? 'AGUARDANDO CHEGADA' : selectedTable.status === 'aguardando-atendimento' ? 'AGUARDANDO ATENDIMENTO' : 'CLIENTE ACOMODADO' }}
                     </div>
                     <div class="text-body-1 font-weight-bold mt-1">{{ selectedTable.customer || 'Cliente não identificado' }}</div>
                     <div class="d-flex align-center justify-space-between text-body-2 mt-2">
@@ -941,17 +943,17 @@ function accommodate() {
                         </div>
                     </div>
                     <v-divider class="my-3" />
-                    <div v-if="selectedTable.status === 'ocupada'" class="d-flex justify-space-between text-body-2">
+                    <div v-if="['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)" class="d-flex justify-space-between text-body-2">
                         <span class="text-medium-emphasis">Tempo de ocupação</span>
                         <strong>—</strong>
                     </div>
-                    <div v-if="selectedTable.status === 'ocupada'" class="d-flex justify-space-between text-body-2 mt-3">
+                    <div v-if="['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)" class="d-flex justify-space-between text-body-2 mt-3">
                         <span class="text-medium-emphasis">Primeiro atendimento</span>
                         <span class="text-success font-weight-bold">{{ selectedTableQueue ? 'Aguardando' : '—' }}</span>
                     </div>
                     <div v-else class="d-flex justify-space-between text-body-2">
                         <span class="text-medium-emphasis">Status da reserva</span>
-                        <span class="text-info font-weight-bold">Aguardando chegada</span>
+                        <span class="text-info font-weight-bold">{{ selectedTable.status === 'reservada' ? 'Aguardando chegada' : 'Mesa livre' }}</span>
                     </div>
                 </div>
                 <div class="text-caption text-medium-emphasis mt-3 mb-2">AÇÕES DA MESA</div>
@@ -960,7 +962,7 @@ function accommodate() {
                         class="flex-grow-1"
                         variant="outlined"
                         prepend-icon="mdi-swap-horizontal"
-                        :disabled="selectedTable.status !== 'ocupada'"
+                        :disabled="!['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)"
                         @click="openTransferDialog"
                     >
                         Transferir cliente de mesa
@@ -976,7 +978,7 @@ function accommodate() {
                     Confirmar chegada
                 </v-btn>
                 <v-btn
-                    v-else-if="selectedTable.status === 'ocupada'"
+                v-else-if="['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)"
                     class="flex-grow-1"
                     color="primary"
                     variant="flat"

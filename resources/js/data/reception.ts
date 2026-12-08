@@ -1,4 +1,4 @@
-export type TableStatus = 'livre' | 'reservada' | 'ocupada';
+export type TableStatus = 'livre' | 'reservada' | 'aguardando-atendimento' | 'ocupada';
 
 export type ReservationStatus = 'Confirmada' | 'Aguardando' | 'Chegou';
 
@@ -24,11 +24,13 @@ export type ReceptionTable = {
 export const tableStatusLabels: Record<TableStatus, string> = {
     livre: 'Livre',
     reservada: 'Reservada',
+    'aguardando-atendimento': 'Aguardando atendimento',
     ocupada: 'Ocupada',
 };
 
 export const tableStatusColors: Record<TableStatus, string> = {
     livre: 'success',
     reservada: 'info',
+    'aguardando-atendimento': 'warning',
     ocupada: 'error',
 };

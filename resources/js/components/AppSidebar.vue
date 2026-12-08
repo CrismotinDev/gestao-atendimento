@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ConciergeBell, LayoutGrid } from '@lucide/vue';
+import { ClipboardList, ConciergeBell, LayoutGrid } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -11,6 +11,7 @@ const emit = defineEmits<{ 'update:visible': [value: boolean] }>();
 
 const mainNavItems: NavItem[] = [
     { title: 'Recepção', href: '/recepcao', icon: ConciergeBell },
+    { title: 'Atendimento do salão', href: '/atendimento-salao', icon: ClipboardList },
     { title: 'Mapa de mesas', href: '/mapa-mesas', icon: LayoutGrid },
 ];
 </script>

@@ -10,8 +10,12 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('recepcao', [ReceptionController::class, 'index'])->name('reception');
     Route::get('mapa-mesas', [ReceptionController::class, 'tableConfiguration'])->name('tables.configuration');
+    Route::get('atendimento-salao', [ReceptionController::class, 'serviceDesk'])->name('service-desk');
     Route::post('mesas/{diningTable}/liberar', [ReceptionController::class, 'releaseTable'])->name('tables.release');
     Route::post('mesas/{diningTable}/transferir', [ReceptionController::class, 'transferTable'])->name('tables.transfer');
+    Route::post('primeiros-atendimentos/{firstServiceQueue}/assumir', [ReceptionController::class, 'assumeFirstService'])->name('first-services.assume');
+    Route::post('primeiros-atendimentos/{firstServiceQueue}/concluir', [ReceptionController::class, 'completeFirstService'])->name('first-services.complete');
+    Route::post('primeiros-atendimentos/{firstServiceQueue}/atribuir', [ReceptionController::class, 'assignFirstService'])->name('first-services.assign');
     Route::put('mesas/{diningTable}/capacidade', [ReceptionController::class, 'updateTableCapacity'])->name('tables.capacity');
     Route::post('reservas', [ReceptionController::class, 'store'])->name('reservations.store');
     Route::post('fila-espera', [ReceptionController::class, 'storeWaitingGuest'])->name('waiting-guests.store');

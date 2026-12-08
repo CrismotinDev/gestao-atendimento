@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+
 defineProps<{
-    indicators: { label: string; value: string; icon: string; color: string }[];
+    indicators: { label: string; value: string; icon: string; color: string; href?: string }[];
 }>();
+
+function openIndicator(href?: string) {
+    if (href) router.visit(href, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -13,7 +19,7 @@ defineProps<{
             sm="4"
             lg="3"
         >
-            <v-card class="pa-3 h-100" rounded="lg" min-height="82">
+            <v-card class="pa-3 h-100" rounded="lg" min-height="82" :class="item.href ? 'cursor-pointer' : undefined" @click="openIndicator(item.href)">
                 <div class="d-flex align-center ga-3">
                 <v-avatar :color="item.color" variant="tonal" size="34"
                     ><v-icon :icon="item.icon" size="18"

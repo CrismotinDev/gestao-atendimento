@@ -6,6 +6,7 @@ use App\Models\DiningTable;
 use App\Models\FirstServiceQueue;
 use App\Models\Reservation;
 use App\Models\WaitingGuest;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class ReceptionService
@@ -59,7 +60,7 @@ class ReceptionService
                 ->firstOrFail();
 
             abort_unless(
-                in_array($sourceTable->status, ['ocupada', 'limpeza'], true),
+                in_array($sourceTable->status, ['ocupada', 'aguardando-atendimento', 'limpeza'], true),
                 422,
                 'Apenas mesas ocupadas podem ser transferidas.',
             );
@@ -67,7 +68,7 @@ class ReceptionService
 
             $queue = FirstServiceQueue::query()
                 ->where('table_number', $sourceTable->table_number)
-                ->where('status', 'Aguardando atendimento')
+                ->whereIn('status', ['Aguardando atendimento', 'Em atendimento'])
                 ->latest('seated_at')
                 ->lockForUpdate()
                 ->first();
@@ -78,7 +79,9 @@ class ReceptionService
                 ->lockForUpdate()
                 ->first();
             $sourceTable->update(['status' => 'livre']);
-            $targetTable->update(['status' => 'ocupada']);
+            $targetTable->update([
+                'status' => $queue?->status === 'Em atendimento' ? 'ocupada' : 'aguardando-atendimento',
+            ]);
             $queue?->update(['table_number' => $targetTable->table_number]);
             $reservation?->update(['table_id' => $targetTable->table_number]);
         });
@@ -86,9 +89,20 @@ class ReceptionService
 
     private function occupyTable(int $tableNumber, int $people): void
     {
-        DiningTable::query()
+        $table = DiningTable::query()
+            ->lockForUpdate()
             ->where('table_number', $tableNumber)
-            ->update(['status' => 'ocupada']);
+            ->firstOrFail();
+
+        $table->update(['status' => 'aguardando-atendimento']);
+
+        $activeAttendance = FirstServiceQueue::query()
+            ->where('table_number', $tableNumber)
+            ->whereIn('status', ['Aguardando atendimento', 'Em atendimento'])
+            ->lockForUpdate()
+            ->exists();
+
+        if ($activeAttendance) return;
 
         FirstServiceQueue::create([
             'table_number' => $tableNumber,
@@ -96,5 +110,69 @@ class ReceptionService
             'seated_at' => now(),
             'status' => 'Aguardando atendimento',
         ]);
+    }
+
+    public function assumeFirstService(
+        FirstServiceQueue $attendance,
+        User $user,
+        ?string $exceptionJustification = null,
+    ): void {
+        DB::transaction(function () use ($attendance, $user, $exceptionJustification): void {
+            $lockedAttendance = FirstServiceQueue::query()
+                ->lockForUpdate()
+                ->findOrFail($attendance->id);
+
+            abort_unless(
+                $lockedAttendance->status === 'Aguardando atendimento',
+                422,
+                'Este atendimento já foi assumido ou encerrado.',
+            );
+
+            $firstWaiting = FirstServiceQueue::query()
+                ->where('status', 'Aguardando atendimento')
+                ->orderBy('seated_at')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+            $isFirst = $firstWaiting?->id === $lockedAttendance->id;
+
+            abort_unless(
+                $isFirst || filled($exceptionJustification),
+                422,
+                'Somente a primeira mesa pode ser assumida sem justificativa.',
+            );
+
+            $lockedAttendance->update([
+                'status' => 'Em atendimento',
+                'assigned_to' => $user->id,
+                'started_at' => now(),
+                'exception_justification' => $isFirst ? null : $exceptionJustification,
+            ]);
+
+            DiningTable::query()
+                ->where('table_number', $lockedAttendance->table_number)
+                ->lockForUpdate()
+                ->update(['status' => 'ocupada']);
+        });
+    }
+
+    public function completeFirstService(FirstServiceQueue $attendance): void
+    {
+        DB::transaction(function () use ($attendance): void {
+            $lockedAttendance = FirstServiceQueue::query()
+                ->lockForUpdate()
+                ->findOrFail($attendance->id);
+
+            abort_unless(
+                $lockedAttendance->status === 'Em atendimento',
+                422,
+                'Somente atendimentos em andamento podem ser concluídos.',
+            );
+
+            $lockedAttendance->update([
+                'status' => 'Concluído',
+                'completed_at' => now(),
+            ]);
+        });
     }
 }

@@ -6,6 +6,7 @@ use App\Models\DiningTable;
 use App\Models\FirstServiceQueue;
 use App\Models\Reservation;
 use App\Models\WaitingGuest;
+use App\Models\User;
 use App\Services\ReceptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,10 +47,50 @@ class ReceptionController extends Controller
                         )
                         ->whereNotIn('dining_tables.status', ['livre', 'reservada']);
                 })
-                ->latest('seated_at')
+                ->orderBy('seated_at')
                 ->get()
                 ->unique('table_number')
                 ->values(),
+        ]);
+    }
+
+    public function serviceDesk(): Response
+    {
+        $formatAttendance = static fn (FirstServiceQueue $attendance): array => [
+            'id' => $attendance->id,
+            'table' => $attendance->table_number,
+            'people' => $attendance->people,
+            'seated_at' => $attendance->seated_at?->toIso8601String(),
+            'status' => $attendance->status,
+            'assigned_to' => $attendance->assigned_to,
+            'assigned_name' => $attendance->assignedUser?->name,
+            'started_at' => $attendance->started_at?->toIso8601String(),
+        ];
+
+        return Inertia::render('ServiceDesk', [
+            'waiting' => FirstServiceQueue::query()
+                ->where('status', 'Aguardando atendimento')
+                ->orderBy('seated_at')
+                ->orderBy('id')
+                ->get()
+                ->map($formatAttendance)
+                ->values(),
+            'in_service' => FirstServiceQueue::query()
+                ->with('assignedUser:id,name')
+                ->where('status', 'Em atendimento')
+                ->orderBy('started_at')
+                ->get()
+                ->map($formatAttendance)
+                ->values(),
+            'indicators' => [
+                'waiting' => FirstServiceQueue::query()->where('status', 'Aguardando atendimento')->count(),
+                'in_service' => FirstServiceQueue::query()->where('status', 'Em atendimento')->count(),
+                'completed' => FirstServiceQueue::query()
+                    ->where('status', 'Concluído')
+                    ->whereDate('completed_at', today())
+                    ->count(),
+            ],
+            'staff' => User::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -101,7 +142,7 @@ class ReceptionController extends Controller
     public function releaseTable(DiningTable $diningTable): RedirectResponse
     {
         abort_unless(
-            in_array($diningTable->status, ['ocupada', 'limpeza', 'livre'], true),
+            in_array($diningTable->status, ['ocupada', 'aguardando-atendimento', 'limpeza', 'livre'], true),
             422,
             'Apenas mesas ocupadas podem ser liberadas.',
         );
@@ -111,8 +152,12 @@ class ReceptionController extends Controller
 
             FirstServiceQueue::query()
                 ->where('table_number', $diningTable->table_number)
-                ->where('status', 'Aguardando atendimento')
-                ->update(['status' => 'Encerrado']);
+                ->whereIn('status', ['Aguardando atendimento', 'Em atendimento'])
+                ->update([
+                    'status' => 'Cancelado',
+                    'cancelled_at' => now(),
+                    'cancellation_reason' => 'Ocupação da mesa encerrada.',
+                ]);
 
             Reservation::query()
                 ->whereDate('reservation_date', today())
@@ -138,6 +183,43 @@ class ReceptionController extends Controller
         );
 
         return to_route('reception')->with('success', 'Cliente transferido de mesa.');
+    }
+
+    public function assumeFirstService(Request $request, FirstServiceQueue $firstServiceQueue): RedirectResponse
+    {
+        $validated = $request->validate([
+            'exception_justification' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->receptionService->assumeFirstService(
+            $firstServiceQueue,
+            $request->user(),
+            $validated['exception_justification'] ?? null,
+        );
+
+        return to_route('service-desk')->with('success', 'Atendimento assumido.');
+    }
+
+    public function completeFirstService(FirstServiceQueue $firstServiceQueue): RedirectResponse
+    {
+        $this->receptionService->completeFirstService($firstServiceQueue);
+
+        return to_route('service-desk')->with('success', 'Atendimento concluído.');
+    }
+
+    public function assignFirstService(Request $request, FirstServiceQueue $firstServiceQueue): RedirectResponse
+    {
+        $validated = $request->validate([
+            'assigned_to' => ['required', 'integer', 'exists:users,id'],
+        ]);
+
+        DB::transaction(function () use ($firstServiceQueue, $validated): void {
+            $attendance = FirstServiceQueue::query()->lockForUpdate()->findOrFail($firstServiceQueue->id);
+            abort_unless($attendance->status === 'Em atendimento', 422, 'Somente atendimentos em andamento podem ser atribuídos.');
+            $attendance->update(['assigned_to' => $validated['assigned_to']]);
+        });
+
+        return to_route('service-desk')->with('success', 'Atendimento atribuído.');
     }
 
     public function updateTableCapacity(Request $request, DiningTable $diningTable): RedirectResponse

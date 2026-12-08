@@ -33,6 +33,8 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'password' => $this->passwordRules(),
+        ], [
+            'password.min' => 'A senha deve ter pelo menos 4 caracteres.',
         ])->validate();
 
         return User::create([

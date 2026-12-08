@@ -1,21 +1,18 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ReceptionController;
-use App\Http\Controllers\SalonAssistantController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect()->route(auth()->check() ? 'dashboard' : 'login');
+    return redirect()->route(auth()->check() ? 'reception' : 'login');
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
     Route::get('recepcao', [ReceptionController::class, 'index'])->name('reception');
-    Route::get('auxiliar-salao', [SalonAssistantController::class, 'index'])->name('salon-assistant');
-    Route::post('auxiliar-salao/mesas/{diningTable}/solicitar-limpeza', [SalonAssistantController::class, 'requestCleaning'])->name('salon-assistant.request-cleaning');
-    Route::post('auxiliar-salao/mesas/{diningTable}/iniciar-limpeza', [SalonAssistantController::class, 'startCleaning'])->name('salon-assistant.start-cleaning');
-    Route::post('auxiliar-salao/mesas/{diningTable}/confirmar-limpeza', [SalonAssistantController::class, 'confirmCleaning'])->name('salon-assistant.confirm-cleaning');
-    Route::post('auxiliar-salao/mesas/{diningTable}/liberar', [SalonAssistantController::class, 'release'])->name('salon-assistant.release');
+    Route::get('mapa-mesas', [ReceptionController::class, 'tableConfiguration'])->name('tables.configuration');
+    Route::post('mesas/{diningTable}/liberar', [ReceptionController::class, 'releaseTable'])->name('tables.release');
+    Route::post('mesas/{diningTable}/transferir', [ReceptionController::class, 'transferTable'])->name('tables.transfer');
+    Route::put('mesas/{diningTable}/capacidade', [ReceptionController::class, 'updateTableCapacity'])->name('tables.capacity');
     Route::post('reservas', [ReceptionController::class, 'store'])->name('reservations.store');
     Route::post('fila-espera', [ReceptionController::class, 'storeWaitingGuest'])->name('waiting-guests.store');
     Route::post('fila-espera/{waitingGuest}/acomodar', [ReceptionController::class, 'accommodateWaitingGuest'])->name('waiting-guests.accommodate');

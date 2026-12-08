@@ -1,55 +1,37 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
-import { ChevronsUpDown } from '@lucide/vue';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    useSidebar,
-} from '@/components/ui/sidebar';
 import UserInfo from '@/components/UserInfo.vue';
-import UserMenuContent from '@/components/UserMenuContent.vue';
+import { edit } from '@/routes/profile';
+import { logout } from '@/routes';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
-const { isMobile, state } = useSidebar();
+
+function handleLogout() {
+    router.flushAll();
+    router.visit(logout().url, { method: 'post' });
+}
 </script>
 
 <template>
-    <SidebarMenu>
-        <SidebarMenuItem>
-            <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                    <SidebarMenuButton
-                        size="lg"
-                        class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                        data-test="sidebar-menu-button"
-                    >
-                        <UserInfo :user="user" />
-                        <ChevronsUpDown class="ml-auto size-4" />
-                    </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-                    :side="
-                        isMobile
-                            ? 'bottom'
-                            : state === 'collapsed'
-                              ? 'left'
-                              : 'bottom'
-                    "
-                    align="end"
-                    :side-offset="4"
-                >
-                    <UserMenuContent :user="user" />
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </SidebarMenuItem>
-    </SidebarMenu>
+    <v-menu location="top end" offset="8">
+        <template #activator="{ props }">
+            <v-list-item v-bind="props" class="ma-2" rounded="lg">
+                <template #prepend><UserInfo :user="user" /></template>
+                <template #append><v-icon icon="mdi-chevron-up" size="18" /></template>
+            </v-list-item>
+        </template>
+        <v-card min-width="220">
+            <v-list>
+                <v-list-item prepend-icon="mdi-cog-outline" title="Configurações" @click="router.visit(edit().url)" />
+                <v-divider />
+                <v-list-item
+                    prepend-icon="mdi-logout"
+                    title="Sair"
+                    @click="handleLogout"
+                />
+            </v-list>
+        </v-card>
+    </v-menu>
 </template>

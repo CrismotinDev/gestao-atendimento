@@ -7,8 +7,18 @@ import { initializeFlashToast } from '@/lib/flashToast';
 import { vuetify } from '@/plugins/vuetify';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const pages = import.meta.glob('./pages/**/*.vue');
 
 void createInertiaApp({
+    resolve: async (name) => {
+        const page = pages[`./pages/${name}.vue`];
+
+        if (!page) {
+            throw new Error(`Página Inertia não encontrada: ${name}`);
+        }
+
+        return (await page()) as any;
+    },
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {

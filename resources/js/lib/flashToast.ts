@@ -1,6 +1,14 @@
 import { router } from '@inertiajs/vue3';
-import { toast } from 'vue-sonner';
+import { ref } from 'vue';
 import type { FlashToast } from '@/types/ui';
+
+export const flashToast = ref<FlashToast & { visible: boolean }>({
+    type: 'info',
+    message: '',
+    visible: false,
+});
+
+let dismissTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function initializeFlashToast(): void {
     router.on('flash', (event) => {
@@ -11,6 +19,10 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        toast[data.type](data.message);
+        flashToast.value = { ...data, visible: true };
+        if (dismissTimer) clearTimeout(dismissTimer);
+        dismissTimer = setTimeout(() => {
+            flashToast.value.visible = false;
+        }, 4000);
     });
 }

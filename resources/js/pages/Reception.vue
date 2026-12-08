@@ -35,15 +35,7 @@ const props = defineProps<{
         status:
             | 'livre'
             | 'reservada'
-            | 'ocupada'
-            | 'aguardando-limpeza'
-            | 'em-limpeza'
-            | 'limpeza-concluida';
-        cleaning_started_at: string | null;
-        cleaning_started_by: { id: number; name: string } | null;
-        cleaned_at: string | null;
-        cleaned_by: { id: number; name: string } | null;
-        cleaning_duration_seconds: number | null;
+            | 'ocupada';
     }>;
     first_service_queue: Array<{
         id: number;
@@ -98,7 +90,7 @@ function buildTables(reservationList: Reservation[]): ReceptionTable[] {
                 storedTable.status !== 'livre' &&
                 storedTable.status !== 'reservada' &&
                 storedTable.status !== 'ocupada'
-                    ? storedTable.status
+                    ? 'ocupada'
                     : arrived
                       ? 'ocupada'
                       : reservation
@@ -106,11 +98,6 @@ function buildTables(reservationList: Reservation[]): ReceptionTable[] {
                         : storedTable?.status ?? 'livre',
             customer: reservation?.name,
             occupiedSince: arrived ? reservation?.time : undefined,
-            cleaningStartedAt: storedTable?.cleaning_started_at ?? undefined,
-            cleaningStartedBy: storedTable?.cleaning_started_by?.name,
-            cleanedAt: storedTable?.cleaned_at ?? undefined,
-            cleanedBy: storedTable?.cleaned_by?.name,
-            cleaningDurationSeconds: storedTable?.cleaning_duration_seconds ?? undefined,
         };
     });
 }
@@ -154,6 +141,11 @@ const reservationForm = useForm({
 const waitingDialog = ref(false);
 const waitingGuestForAccommodation = ref<number | null>(null);
 const waitingForm = useForm({ name: '', phone: '', people: 2 });
+const transferDialog = ref(false);
+const transferTargetTable = ref<number | null>(null);
+const capacityDialog = ref(false);
+const capacityTableId = ref<number | null>(null);
+const capacityForm = useForm({ capacity: 4 });
 const waitingQueue = computed(() =>
     props.waiting_queue.map((guest) => ({
         id: guest.id,
@@ -172,6 +164,24 @@ const firstServiceQueue = computed(() =>
         status: item.status,
     })),
 );
+const selectedTableQueue = computed(() => {
+    const tableNumber = selectedTable.value?.id;
+
+    return tableNumber
+        ? firstServiceQueue.value.find((item) => item.table === tableNumber)
+        : undefined;
+});
+const selectedTableReservation = computed(() =>
+    selectedTable.value ? reservationForTable(selectedTable.value) : undefined,
+);
+const transferTableOptions = computed(() =>
+    tables.value
+        .filter((table) => table.status === 'livre' && table.id !== selectedTable.value?.id)
+        .map((table) => ({
+            title: `Mesa ${String(table.id).padStart(2, '0')} · ${table.capacity} lugares`,
+            value: table.id,
+        })),
+);
 
 let receptionRefreshTimer: number | undefined;
 let receptionRefreshInFlight = false;
@@ -182,7 +192,7 @@ function refreshReceptionTables() {
 
     receptionRefreshInFlight = true;
     router.reload({
-        only: ['table_states'],
+        only: ['table_states', 'first_service_queue'],
         onFinish: () => {
             receptionRefreshInFlight = false;
             if (receptionPageActive) {
@@ -277,12 +287,24 @@ function selectTable(table: ReceptionTable) {
     selectedTable.value = table;
 }
 
-function requestTableCleaning() {
-    if (!selectedTable.value || selectedTable.value.status !== 'ocupada') return;
+function reservationForTable(table: ReceptionTable) {
+    return reservations.value.find(
+        (reservation) =>
+            reservation.tableId === table.id && reservation.status !== 'Chegou',
+    );
+}
+
+function confirmArrivalFromTable() {
+    if (!selectedTable.value) return;
+
+    const table = selectedTable.value;
+    const reservation = reservationForTable(table);
+
+    if (!reservation) return;
 
     router.post(
-        '/auxiliar-salao/mesas/' + selectedTable.value.id + '/solicitar-limpeza',
-        {},
+        '/reservas/' + reservation.id + '/acomodar',
+        { table_id: table.id },
         {
             preserveScroll: true,
             onSuccess: () => {
@@ -290,6 +312,90 @@ function requestTableCleaning() {
             },
         },
     );
+}
+
+function tableStatusLabel(status: ReceptionTable['status']) {
+    return status === 'livre'
+        ? 'Livre'
+        : status === 'reservada'
+          ? 'Reservada'
+          : 'Ocupada';
+}
+
+function releaseSelectedTable() {
+    if (!selectedTable.value || selectedTable.value.status !== 'ocupada') return;
+
+    router.post('/mesas/' + selectedTable.value.id + '/liberar', {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedTable.value = null;
+        },
+    });
+}
+
+function openTransferDialog() {
+    if (!selectedTable.value || selectedTable.value.status !== 'ocupada') return;
+
+    transferTargetTable.value = null;
+    transferDialog.value = true;
+}
+
+function transferSelectedTable() {
+    if (!selectedTable.value || !transferTargetTable.value) return;
+
+    router.post(
+        '/mesas/' + selectedTable.value.id + '/transferir',
+        { target_table_id: transferTargetTable.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                transferDialog.value = false;
+                selectedTable.value = null;
+                transferTargetTable.value = null;
+            },
+        },
+    );
+}
+
+const capacityTableOptions = computed(() =>
+    tables.value.map((table) => ({
+        title: `Mesa ${String(table.id).padStart(2, '0')} · ${table.capacity} lugares`,
+        value: table.id,
+    })),
+);
+
+function openCapacityDialog(tableId?: number) {
+    const targetTableId = tableId ?? selectedTable.value?.id;
+    const table = tables.value.find((item) => item.id === targetTableId);
+
+    if (!table) return;
+
+    capacityTableId.value = table.id;
+    capacityForm.capacity = table.capacity;
+    capacityForm.clearErrors();
+    capacityDialog.value = true;
+}
+
+function selectCapacityTable(tableId: number | null) {
+    const table = tables.value.find((item) => item.id === tableId);
+
+    if (table) capacityForm.capacity = table.capacity;
+    capacityForm.clearErrors();
+}
+
+function saveTableCapacity() {
+    if (!capacityTableId.value) return;
+
+    capacityForm.put('/mesas/' + capacityTableId.value + '/capacidade', {
+        preserveScroll: true,
+        only: ['table_states'],
+        onSuccess: () => {
+            if (selectedTable.value?.id === capacityTableId.value) {
+                selectedTable.value.capacity = capacityForm.capacity;
+            }
+            capacityDialog.value = false;
+        },
+    });
 }
 
 function editReservation(reservation: Reservation) {
@@ -377,26 +483,6 @@ const indicators = computed(() => [
         color: 'info',
     },
     {
-        label: 'Pessoas previstas',
-        value: String(
-            reservations.value
-                .filter((item) => item.status !== 'Chegou')
-                .reduce((total, item) => total + item.people, 0),
-        ),
-        icon: 'mdi-account-group-outline',
-        color: 'primary',
-    },
-    {
-        label: 'Pessoas acomodadas',
-        value: String(
-            reservations.value
-                .filter((item) => item.status === 'Chegou')
-                .reduce((total, item) => total + item.people, 0),
-        ),
-        icon: 'mdi-account-check-outline',
-        color: 'success',
-    },
-    {
         label: 'Mesas livres',
         value: String(
             tables.value.filter((table) => table.status === 'livre').length,
@@ -409,6 +495,12 @@ const indicators = computed(() => [
         value: String(waitingQueue.value.length),
         icon: 'mdi-account-clock-outline',
         color: 'warning',
+    },
+    {
+        label: 'Pedidos aguardando atendimento',
+        value: String(firstServiceQueue.value.length),
+        icon: 'mdi-bell-ring-outline',
+        color: 'error',
     },
 ]);
 
@@ -470,8 +562,8 @@ function accommodate() {
 
 <template>
     <Head title="Central de Recepção" />
-    <v-main class="reception-page">
-        <v-container fluid class="pa-4 pa-md-6">
+    <div class="reception-page">
+        <v-container fluid class="ma-0 pa-3">
             <header v-if="false" class="reception-header mb-4">
                 <div class="d-flex align-center ga-3">
                     <v-avatar color="primary" variant="tonal" size="42"
@@ -509,7 +601,7 @@ function accommodate() {
 
             <ReceptionIndicators :indicators="indicators" />
 
-            <v-row class="reception-layout mt-1" align="stretch">
+            <v-row dense class="mt-3" align="stretch">
                 <v-col cols="12" md="4">
                     <div class="d-flex flex-column ga-4">
                         <ReservationList
@@ -558,7 +650,7 @@ function accommodate() {
                         />
                     </div>
                 </v-col>
-                <v-col cols="12" md="8" class="reception-map-column">
+                <v-col cols="12" md="8">
                     <div class="d-flex flex-column ga-4">
                         <TableMap
                             :tables="tables"
@@ -576,7 +668,7 @@ function accommodate() {
                 </v-col>
             </v-row>
         </v-container>
-    </v-main>
+    </div>
 
     <v-dialog v-model="waitingDialog" max-width="520">
         <v-card class="pa-2">
@@ -800,182 +892,268 @@ function accommodate() {
 
     <v-dialog
         :model-value="Boolean(selectedTable)"
-        max-width="420"
+        max-width="500"
         @update:model-value="(open) => !open && (selectedTable = null)"
     >
-        <v-card v-if="selectedTable"
-            ><v-card-title class="d-flex align-center justify-space-between"
-                >Mesa {{ selectedTable.id
-                }}<v-chip size="small" color="success" variant="tonal"
-                    >{{ selectedTable.capacity }} lugares</v-chip
-                ></v-card-title
-            ><v-card-text
-                ><div class="text-body-2 text-medium-emphasis">
-                    Situação operacional
-                </div>
-                <div class="text-h6 mt-1">
-                    {{ selectedTable.status.replaceAll('-', ' ') }}
-                </div>
-                <div v-if="selectedTable.customer" class="text-body-2 mt-4">
-                    Cliente: <strong>{{ selectedTable.customer }}</strong
-                    ><br />Desde {{ selectedTable.occupiedSince }}
-                </div></v-card-text
-                ><v-card-actions v-if="selectedTable.status === 'ocupada'">
-                    <v-btn
-                        block
-                        color="warning"
-                        prepend-icon="mdi-broom"
-                        @click="requestTableCleaning"
+        <v-card v-if="selectedTable" class="overflow-hidden bg-surface text-on-surface" rounded="xl">
+            <v-card-text class="pa-4">
+                <div class="d-flex align-start ga-3">
+                    <v-avatar
+                        :color="selectedTable.status === 'reservada' ? 'primary' : 'error'"
+                        variant="tonal"
+                        rounded="lg"
+                        size="54"
+                        class="flex-shrink-0"
                     >
-                        Solicitar limpeza
+                        <span class="d-flex flex-column align-center">
+                            <span class="text-caption">MESA</span>
+                            <strong class="text-h6">{{ String(selectedTable.id).padStart(2, '0') }}</strong>
+                        </span>
+                    </v-avatar>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-start justify-space-between ga-2">
+                            <div class="text-subtitle-1 font-weight-bold">Detalhes da mesa</div>
+                            <v-btn icon="mdi-close" variant="text" size="x-small" aria-label="Fechar" @click="selectedTable = null" />
+                        </div>
+                        <div class="d-flex align-center ga-2 text-body-2 mt-1">
+                            <span class="d-flex align-center ga-1 text-error">
+                            <v-icon icon="mdi-circle" size="8" />
+                            {{ tableStatusLabel(selectedTable.status) }}
+                            </span>
+                            <span class="text-caption text-medium-emphasis">· {{ selectedTable.capacity }} lugares</span>
+                        </div>
+                    </div>
+                </div>
+                <v-divider class="my-3" />
+                <div class="rounded-lg bg-surface-variant pa-3">
+                    <div class="text-caption text-medium-emphasis">
+                        {{ selectedTable.status === 'reservada' ? 'AGUARDANDO CHEGADA' : 'CLIENTE ACOMODADO' }}
+                    </div>
+                    <div class="text-body-1 font-weight-bold mt-1">{{ selectedTable.customer || 'Cliente não identificado' }}</div>
+                    <div class="d-flex align-center justify-space-between text-body-2 mt-2">
+                        <div class="d-flex align-center ga-2">
+                            <v-icon icon="mdi-account-group-outline" size="17" />
+                            <span>{{ selectedTableReservation?.people || selectedTableQueue?.people || selectedTable.capacity }} pessoas</span>
+                        </div>
+                        <div v-if="selectedTableReservation?.time || selectedTableQueue?.seated || selectedTable.occupiedSince" class="d-flex align-center ga-2">
+                            <v-icon icon="mdi-clock-outline" size="17" />
+                            <span>{{ selectedTableReservation?.time || selectedTableQueue?.seated || selectedTable.occupiedSince }}</span>
+                        </div>
+                    </div>
+                    <v-divider class="my-3" />
+                    <div v-if="selectedTable.status === 'ocupada'" class="d-flex justify-space-between text-body-2">
+                        <span class="text-medium-emphasis">Tempo de ocupação</span>
+                        <strong>—</strong>
+                    </div>
+                    <div v-if="selectedTable.status === 'ocupada'" class="d-flex justify-space-between text-body-2 mt-3">
+                        <span class="text-medium-emphasis">Primeiro atendimento</span>
+                        <span class="text-success font-weight-bold">{{ selectedTableQueue ? 'Aguardando' : '—' }}</span>
+                    </div>
+                    <div v-else class="d-flex justify-space-between text-body-2">
+                        <span class="text-medium-emphasis">Status da reserva</span>
+                        <span class="text-info font-weight-bold">Aguardando chegada</span>
+                    </div>
+                </div>
+                <div class="text-caption text-medium-emphasis mt-3 mb-2">AÇÕES DA MESA</div>
+                <div class="d-flex ga-2">
+                    <v-btn
+                        class="flex-grow-1"
+                        variant="outlined"
+                        prepend-icon="mdi-swap-horizontal"
+                        :disabled="selectedTable.status !== 'ocupada'"
+                        @click="openTransferDialog"
+                    >
+                        Transferir cliente de mesa
                     </v-btn>
-                </v-card-actions
-                ><v-card-text
-                    v-if="selectedTable.status === 'em-limpeza' || selectedTable.status === 'limpeza-concluida'"
-                    class="pt-0"
+                <v-btn
+                    v-if="selectedTable.status === 'reservada' && selectedTableReservation"
+                    class="flex-grow-1"
+                    color="primary"
+                    variant="flat"
+                    prepend-icon="mdi-check-circle-outline"
+                    @click="confirmArrivalFromTable"
                 >
-                    <div class="text-body-2 text-medium-emphasis">
-                        Responsável:
-                        {{ selectedTable.cleaningStartedBy ?? 'não informado' }}
+                    Confirmar chegada
+                </v-btn>
+                <v-btn
+                    v-else-if="selectedTable.status === 'ocupada'"
+                    class="flex-grow-1"
+                    color="primary"
+                    variant="flat"
+                    @click="releaseSelectedTable"
+                >
+                    <v-icon start icon="mdi-table-chair" />
+                    Liberar mesa
+                </v-btn>
+                </div>
+            </v-card-text>
+            <!-- legacy modal content is kept below until this dialog is replaced
+            <div v-if="false">
+            <v-sheet color="primary" height="4" />
+            <v-card-title class="d-flex align-start justify-space-between ga-5 px-6 py-5">
+                <div>
+                    <div class="text-caption text-medium-emphasis font-weight-medium">Mapa do salão</div>
+                    <div class="text-h6 font-weight-bold mt-1">
+                        Mesa {{ String(selectedTable.id).padStart(2, '0') }}
                     </div>
-                    <div v-if="selectedTable.cleaningStartedAt" class="text-body-2">
-                        Iniciada às {{ selectedTable.cleaningStartedAt.slice(11, 16) }}
+                </div>
+                <v-chip
+                    class="font-weight-bold mt-1"
+                    :color="selectedTable.status === 'reservada' ? 'primary' : selectedTable.status === 'ocupada' ? 'error' : 'success'"
+                    variant="tonal"
+                    size="x-small"
+                >
+                    <v-icon start icon="mdi-circle" size="8" />
+                    {{ tableStatusLabel(selectedTable.status) }}
+                </v-chip>
+            </v-card-title>
+            <v-divider />
+            <v-card-text class="px-6 py-5">
+                <v-row dense>
+                    <v-col cols="6">
+                        <div class="d-flex align-center ga-3 rounded-lg border bg-surface-variant pa-3">
+                            <v-icon color="primary" icon="mdi-account-group-outline" size="20" />
+                            <div>
+                                <div class="text-caption text-medium-emphasis text-uppercase font-weight-bold">Capacidade</div>
+                                <div class="text-body-1 font-weight-bold mt-1">{{ selectedTable.capacity }} <span class="text-body-2 text-medium-emphasis font-weight-regular">lugares</span></div>
+                            </div>
+                        </div>
+                    </v-col>
+                    <v-col cols="6">
+                        <div class="d-flex align-center ga-3 rounded-lg border bg-surface-variant pa-3">
+                            <v-icon color="primary" icon="mdi-table-chair" size="20" />
+                            <div>
+                                <div class="text-caption text-medium-emphasis text-uppercase font-weight-bold">Situação</div>
+                                <div class="text-body-1 font-weight-bold mt-1">{{ tableStatusLabel(selectedTable.status) }}</div>
+                            </div>
+                        </div>
+                    </v-col>
+                </v-row>
+                <div v-if="selectedTable.customer" class="rounded-lg bg-surface-variant pa-4">
+                    <div class="text-caption text-medium-emphasis text-uppercase font-weight-bold">Reserva vinculada</div>
+                    <div class="text-subtitle-1 font-weight-bold mt-1">{{ selectedTable.customer }}</div>
+                    <div v-if="selectedTable.occupiedSince" class="d-flex align-center ga-2 text-body-2 text-medium-emphasis mt-3">
+                        <v-icon icon="mdi-clock-outline" size="17" />
+                        <span>Horário da chegada: <strong class="text-high-emphasis">{{ selectedTable.occupiedSince }}</strong></span>
                     </div>
-                    <div v-if="selectedTable.cleanedAt" class="text-body-2">
-                        Concluída às {{ selectedTable.cleanedAt.slice(11, 16) }}
-                    </div>
-                </v-card-text
-            ><v-card-actions
-                ><v-spacer /><v-btn variant="text" @click="selectedTable = null"
-                    >Fechar</v-btn
-                ></v-card-actions
-            ></v-card
-        >
+                </div>
+                <div v-else class="d-flex align-center ga-2 text-body-2 text-medium-emphasis">
+                    <v-icon icon="mdi-information-outline" size="20" />
+                    <span>{{ selectedTable.status === 'livre' ? 'Mesa disponível para nova reserva.' : 'Mesa ocupada no salão.' }}</span>
+                </div>
+            </v-card-text>
+            <v-card-actions class="d-flex align-center ga-2 border-t px-6 pb-5 pt-4">
+                <v-btn
+                    v-if="selectedTable.status === 'ocupada'"
+                    color="warning"
+                    variant="tonal"
+                    size="small"
+                    prepend-icon="mdi-table-chair-remove"
+                    @click="releaseSelectedTable"
+                >
+                    Liberar mesa
+                </v-btn>
+                <v-btn
+                    v-if="selectedTable.status === 'reservada' && reservationForTable(selectedTable)"
+                    color="primary"
+                    size="small"
+                    prepend-icon="mdi-check-circle-outline"
+                    @click="confirmArrivalFromTable"
+                >
+                    Confirmar chegada
+                </v-btn>
+                <v-spacer />
+                <v-btn variant="text" size="small" class="font-weight-bold" @click="selectedTable = null">Fechar</v-btn>
+            </v-card-actions>
+            </div> -->
+        </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="transferDialog" max-width="520">
+        <v-card rounded="xl">
+            <v-card-title class="text-subtitle-1 font-weight-bold px-5 pt-5">
+                Transferir cliente de mesa
+            </v-card-title>
+            <v-card-text class="px-5 pb-2">
+                <div class="text-body-2 text-medium-emphasis mb-3">
+                    Escolha uma mesa livre para transferir o cliente.
+                </div>
+                <v-alert
+                    v-if="transferTableOptions.length === 0"
+                    type="info"
+                    variant="tonal"
+                    density="compact"
+                    text="Não há mesas livres no momento."
+                />
+                <v-select
+                    v-else
+                    v-model="transferTargetTable"
+                    :items="transferTableOptions"
+                    label="Mesa de destino"
+                    variant="outlined"
+                    density="compact"
+                    rounded="lg"
+                    prepend-inner-icon="mdi-table-chair"
+                    hide-details
+                />
+            </v-card-text>
+            <v-card-actions class="px-5 pb-5 pt-3">
+                <v-spacer />
+                <v-btn variant="text" @click="transferDialog = false">Cancelar</v-btn>
+                <v-btn
+                    color="primary"
+                    :disabled="!transferTargetTable"
+                    @click="transferSelectedTable"
+                >
+                    Confirmar transferência
+                </v-btn>
+            </v-card-actions>
+        </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="capacityDialog" max-width="360">
+        <v-card rounded="xl">
+            <v-card-title class="text-subtitle-1 font-weight-bold px-5 pt-5">
+                Configurar mesas
+            </v-card-title>
+            <v-card-text class="px-5 pb-2">
+                <v-select
+                    v-model="capacityTableId"
+                    :items="capacityTableOptions"
+                    label="Mesa"
+                    variant="outlined"
+                    density="compact"
+                    rounded="lg"
+                    prepend-inner-icon="mdi-table-chair"
+                    hide-details
+                    class="mb-3"
+                    @update:model-value="selectCapacityTable"
+                />
+                <v-text-field
+                    v-model.number="capacityForm.capacity"
+                    label="Quantidade de lugares"
+                    type="number"
+                    min="1"
+                    max="100"
+                    variant="outlined"
+                    density="compact"
+                    rounded="lg"
+                    prepend-inner-icon="mdi-account-group-outline"
+                    :error-messages="capacityForm.errors.capacity"
+                    autofocus
+                />
+            </v-card-text>
+            <v-card-actions class="px-5 pb-5 pt-1">
+                <v-spacer />
+                <v-btn variant="text" @click="capacityDialog = false">Cancelar</v-btn>
+                <v-btn
+                    color="primary"
+                    :loading="capacityForm.processing"
+                    @click="saveTableCapacity"
+                >
+                    Salvar
+                </v-btn>
+            </v-card-actions>
+        </v-card>
     </v-dialog>
 </template>
-
-<style scoped>
-.reception-page {
-    height: auto;
-    min-height: calc(100dvh - 48px);
-    background: #0e1729;
-    overflow: visible;
-}
-.reception-page :deep(.reception-card),
-.reception-page :deep(.indicator-card) {
-    border-radius: 16px !important;
-}
-.reception-page :deep(.v-container) {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    height: auto;
-    overflow: visible;
-}
-.reception-layout {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: visible;
-}
-.reception-layout > .v-col,
-.reception-layout .h-100 {
-    min-height: 0;
-}
-.reception-layout .confirmed-reservation-list {
-    flex: 0 1 auto;
-    height: auto !important;
-    min-height: 0;
-    max-height: none;
-}
-.reception-layout .pending-reservation-list {
-    flex: none;
-    height: auto !important;
-    min-height: 0;
-}
-.reception-layout :deep(.confirmed-reservation-list .reservation-list) {
-    overflow: visible;
-}
-:global(body:has(.reception-page)),
-:global(#app:has(.reception-page)) {
-    overflow: auto;
-}
-:global([data-slot='sidebar-wrapper']:has(.reception-page)) {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-}
-:global([data-slot='sidebar-inset']:has(.reception-page)) {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-}
-.reception-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-.reception-layout {
-    margin-top: 18px !important;
-}
-.reception-map-column {
-    border-left: 1px solid rgb(var(--v-theme-on-surface), 0.1);
-    padding-left: 20px !important;
-}
-.live-dot {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgb(var(--v-theme-success));
-}
-.arrival-table-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-}
-.reserved-arrival-table {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    border: 1px solid rgb(var(--v-theme-primary), 0.45);
-    background: rgb(var(--v-theme-primary), 0.12);
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 16px;
-}
-.reserved-arrival-table small {
-    display: block;
-    color: rgb(var(--v-theme-on-surface), 0.65);
-    margin-top: 3px;
-}
-.arrival-table {
-    border: 1px solid rgb(var(--v-theme-on-surface), 0.13);
-    background: rgb(var(--v-theme-on-surface), 0.04);
-    color: inherit;
-    border-radius: 12px;
-    padding: 10px 4px;
-    cursor: pointer;
-}
-.arrival-table small {
-    display: block;
-    color: rgb(var(--v-theme-on-surface), 0.6);
-}
-.arrival-table.selected {
-    border-color: rgb(var(--v-theme-primary));
-    background: rgb(var(--v-theme-primary), 0.2);
-    color: rgb(var(--v-theme-secondary));
-}
-@media (max-width: 700px) {
-    .reception-map-column {
-        border-left: 0;
-        padding-left: 12px !important;
-    }
-
-    .arrival-table-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-</style>

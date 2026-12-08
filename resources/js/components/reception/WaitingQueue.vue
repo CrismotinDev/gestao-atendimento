@@ -8,79 +8,40 @@ const emit = defineEmits<{
 }>();
 </script>
 <template>
-    <v-card class="reception-card">
-        <div class="card-heading">
+    <v-card rounded="lg">
+        <v-card-text class="d-flex align-center justify-space-between px-2 py-1">
             <div>
-                <div class="text-subtitle-1 font-weight-bold">
-                    Fila de espera
-                </div>
-                <div class="text-caption text-medium-emphasis">
-                    Aguardando mesa
-                </div>
+                <div class="text-subtitle-2 font-weight-bold">Fila de espera</div>
+                <div class="text-caption text-medium-emphasis">Aguardando mesa</div>
             </div>
-            <v-btn
-                size="small"
-                color="primary"
-                variant="tonal"
-                prepend-icon="mdi-plus"
-                @click="emit('add')"
-                >Adicionar</v-btn
-            >
-        </div>
-        <v-list class="pa-0" lines="two">
-            <v-list-item
+            <v-btn icon="mdi-plus" size="28" density="compact" color="primary" variant="tonal" aria-label="Adicionar à fila" @click="emit('add')" />
+        </v-card-text>
+        <v-list class="pa-0">
+            <v-card
                 v-for="(guest, index) in queue"
                 :key="guest.id"
-                class="queue-item px-4 py-2"
+                class="mx-2 mb-2 pa-2"
+                rounded="lg"
+                min-height="88"
+                variant="tonal"
+                border
             >
-                <template #prepend
-                    ><v-avatar
-                        color="warning"
-                        variant="tonal"
-                        size="30"
-                        class="mr-3"
-                        ><span class="text-caption font-weight-bold">{{
-                            index + 1
-                        }}</span></v-avatar
-                    ></template
-                >
-                <v-list-item-title class="font-weight-medium">{{
-                    guest.name
-                }}</v-list-item-title
-                ><v-list-item-subtitle
-                    >{{ guest.people }} pessoas · chegou às
-                    {{ guest.arrived }}</v-list-item-subtitle
-                >
-                <template #append
-                    ><div class="text-right">
-                        <div class="text-caption text-warning font-weight-bold">
-                            {{ guest.wait }}
-                        </div>
-                        <v-btn size="x-small" variant="text" color="success"
-                            @click="emit('accommodate', guest)"
-                            >Acomodar</v-btn
-                        >
-                    </div></template
-                >
-            </v-list-item>
+                <v-row dense no-gutters align="center" class="h-100 flex-nowrap">
+                    <v-col cols="auto" class="mr-3">
+                        <v-avatar color="warning" variant="tonal" rounded="lg" size="54">
+                            <strong class="text-h6">{{ index + 1 }}</strong>
+                        </v-avatar>
+                    </v-col>
+                    <v-col>
+                        <div class="text-caption text-primary font-weight-bold">{{ guest.arrived }}</div>
+                        <div class="text-subtitle-2 text-high-emphasis font-weight-bold text-truncate">{{ guest.name || 'Cliente' }}</div>
+                        <div class="text-body-2 text-high-emphasis"><v-icon icon="mdi-account-group-outline" size="15" class="mr-1" />{{ guest.people }} pessoas</div>
+                    </v-col>
+                    <v-col cols="auto">
+                        <v-btn size="small" variant="tonal" color="primary" class="text-none" @click="emit('accommodate', guest)">Acomodar</v-btn>
+                    </v-col>
+                </v-row>
+            </v-card>
         </v-list>
     </v-card>
 </template>
-<style scoped>
-.reception-card {
-    border: 1px solid rgb(var(--v-theme-on-surface), 0.08);
-    overflow: visible;
-}
-.card-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px;
-}
-.queue-item {
-    border-top: 1px solid rgb(var(--v-theme-on-surface), 0.07);
-    min-height: 78px;
-    padding-top: 12px !important;
-    padding-bottom: 12px !important;
-}
-</style>

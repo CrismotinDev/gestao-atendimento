@@ -49,6 +49,41 @@ class ReceptionService
         });
     }
 
+    public function transferOccupiedTable(DiningTable $sourceTable, int $targetTableNumber): void
+    {
+        DB::transaction(function () use ($sourceTable, $targetTableNumber): void {
+            $sourceTable = DiningTable::query()->lockForUpdate()->findOrFail($sourceTable->id);
+            $targetTable = DiningTable::query()
+                ->where('table_number', $targetTableNumber)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless(
+                in_array($sourceTable->status, ['ocupada', 'limpeza'], true),
+                422,
+                'Apenas mesas ocupadas podem ser transferidas.',
+            );
+            abort_unless($targetTable->status === 'livre', 422, 'A mesa escolhida não está livre.');
+
+            $queue = FirstServiceQueue::query()
+                ->where('table_number', $sourceTable->table_number)
+                ->where('status', 'Aguardando atendimento')
+                ->latest('seated_at')
+                ->lockForUpdate()
+                ->first();
+            $reservation = Reservation::query()
+                ->whereDate('reservation_date', today())
+                ->where('table_id', $sourceTable->table_number)
+                ->where('status', 'Chegou')
+                ->lockForUpdate()
+                ->first();
+            $sourceTable->update(['status' => 'livre']);
+            $targetTable->update(['status' => 'ocupada']);
+            $queue?->update(['table_number' => $targetTable->table_number]);
+            $reservation?->update(['table_id' => $targetTable->table_number]);
+        });
+    }
+
     private function occupyTable(int $tableNumber, int $people): void
     {
         DiningTable::query()

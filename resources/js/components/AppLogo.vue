@@ -5,14 +5,8 @@ const name = usePage().props.name;
 </script>
 
 <template>
-    <div
-        class="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"
-    >
-        <span class="text-xs font-bold tracking-tight text-white">CG</span>
-    </div>
-    <div class="ml-1 grid flex-1 text-left text-sm">
-        <span class="mb-0.5 truncate leading-tight font-semibold">{{
-            name
-        }}</span>
-    </div>
+    <v-avatar color="primary" rounded="lg" size="32">
+        <span class="text-caption font-weight-bold">CG</span>
+    </v-avatar>
+    <span class="ms-2 text-body-2 font-weight-bold text-truncate">{{ name }}</span>
 </template>

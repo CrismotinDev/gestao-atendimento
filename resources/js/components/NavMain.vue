@@ -1,38 +1,30 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import {
-    SidebarGroup,
-    SidebarGroupLabel,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-} from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { router } from '@inertiajs/vue3';
+import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
-defineProps<{
-    items: NavItem[];
-}>();
-
+defineProps<{ items: NavItem[] }>();
 const { isCurrentUrl } = useCurrentUrl();
+
+function navigate(href: NavItem['href']) {
+    router.visit(toUrl(href), { preserveScroll: true });
+}
 </script>
 
 <template>
-    <SidebarGroup class="px-2 py-0">
-        <SidebarGroupLabel>Operação</SidebarGroupLabel>
-        <SidebarMenu>
-            <SidebarMenuItem v-for="item in items" :key="item.title">
-                <SidebarMenuButton
-                    as-child
-                    :is-active="isCurrentUrl(item.href)"
-                    :tooltip="item.title"
-                >
-                    <Link :href="item.href">
-                        <component :is="item.icon" />
-                        <span>{{ item.title }}</span>
-                    </Link>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-        </SidebarMenu>
-    </SidebarGroup>
+    <v-list nav density="comfortable" class="pa-2">
+        <v-list-item
+            v-for="item in items"
+            :key="item.title"
+            :active="isCurrentUrl(item.href)"
+            @click="navigate(item.href)"
+            rounded="lg"
+        >
+            <template #prepend
+                ><component :is="item.icon" :size="20" class="mr-2"
+            /></template>
+            <v-list-item-title>{{ item.title }}</v-list-item-title>
+        </v-list-item>
+    </v-list>
 </template>

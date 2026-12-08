@@ -20,6 +20,8 @@ class ResetUserPassword implements ResetsUserPasswords
     {
         Validator::make($input, [
             'password' => $this->passwordRules(),
+        ], [
+            'password.min' => 'A senha deve ter pelo menos 4 caracteres.',
         ])->validate();
 
         $user->forceFill([

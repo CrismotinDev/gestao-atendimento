@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\DiningTable;
+use App\Models\FirstServiceQueue;
 use App\Models\Reservation;
 use App\Models\WaitingGuest;
 use App\Services\ReceptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,19 +30,35 @@ class ReceptionController extends Controller
                 ->orderBy('arrived_at')
                 ->get(),
             'table_states' => fn () => DiningTable::query()
-                ->with(['cleanedBy:id,name', 'cleaningStartedBy:id,name'])
                 ->orderBy('table_number')
                 ->get([
-                    'id', 'table_number', 'capacity', 'status', 'customer_left_at',
-                    'cleaning_started_at', 'cleaned_at', 'cleaned_by',
-                    'cleaning_started_by', 'cleaning_duration_seconds',
+                    'id', 'table_number', 'capacity', 'status',
                 ]),
             'first_service_queue' => fn () => FirstServiceQueue::query()
                 ->where('status', 'Aguardando atendimento')
+                ->whereExists(function ($query): void {
+                    $query
+                        ->selectRaw('1')
+                        ->from('dining_tables')
+                        ->whereColumn(
+                            'dining_tables.table_number',
+                            'first_service_queue.table_number',
+                        )
+                        ->whereNotIn('dining_tables.status', ['livre', 'reservada']);
+                })
                 ->latest('seated_at')
                 ->get()
                 ->unique('table_number')
                 ->values(),
+        ]);
+    }
+
+    public function tableConfiguration(): Response
+    {
+        return Inertia::render('TableConfiguration', [
+            'table_states' => DiningTable::query()
+                ->orderBy('table_number')
+                ->get(['id', 'table_number', 'capacity']),
         ]);
     }
 
@@ -78,6 +96,64 @@ class ReceptionController extends Controller
         $reservation->delete();
 
         return to_route('reception')->with('success', 'Reserva removida.');
+    }
+
+    public function releaseTable(DiningTable $diningTable): RedirectResponse
+    {
+        abort_unless(
+            in_array($diningTable->status, ['ocupada', 'limpeza', 'livre'], true),
+            422,
+            'Apenas mesas ocupadas podem ser liberadas.',
+        );
+
+        DB::transaction(function () use ($diningTable): void {
+            $diningTable->update(['status' => 'livre']);
+
+            FirstServiceQueue::query()
+                ->where('table_number', $diningTable->table_number)
+                ->where('status', 'Aguardando atendimento')
+                ->update(['status' => 'Encerrado']);
+
+            Reservation::query()
+                ->whereDate('reservation_date', today())
+                ->where('table_id', $diningTable->table_number)
+                ->where('status', 'Chegou')
+                ->update(['table_id' => null]);
+        });
+
+        return to_route('reception')->with('success', 'Mesa liberada.');
+    }
+
+    public function transferTable(Request $request, DiningTable $diningTable): RedirectResponse
+    {
+        $validated = $request->validate([
+            'target_table_id' => ['required', 'integer', 'min:1', 'max:50'],
+        ], [
+            'target_table_id.required' => 'Selecione a mesa de destino.',
+        ]);
+
+        $this->receptionService->transferOccupiedTable(
+            $diningTable,
+            (int) $validated['target_table_id'],
+        );
+
+        return to_route('reception')->with('success', 'Cliente transferido de mesa.');
+    }
+
+    public function updateTableCapacity(Request $request, DiningTable $diningTable): RedirectResponse
+    {
+        $validated = $request->validate([
+            'capacity' => ['required', 'integer', 'min:1', 'max:100'],
+        ], [
+            'capacity.required' => 'Informe a quantidade de lugares.',
+            'capacity.integer' => 'A quantidade de lugares deve ser um número inteiro.',
+            'capacity.min' => 'A mesa deve ter pelo menos 1 lugar.',
+            'capacity.max' => 'A mesa pode ter no máximo 100 lugares.',
+        ]);
+
+        $diningTable->update(['capacity' => $validated['capacity']]);
+
+        return to_route('tables.configuration')->with('success', 'Capacidade da mesa atualizada.');
     }
 
     public function storeWaitingGuest(Request $request): RedirectResponse

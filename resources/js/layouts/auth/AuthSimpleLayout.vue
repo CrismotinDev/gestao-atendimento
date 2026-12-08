@@ -102,29 +102,3 @@ defineProps<{
         </div>
     </div>
 </template>
-
-<style scoped>
-.brand-panel {
-    background: linear-gradient(145deg, #16243a 0%, #1d2a3d 56%, #29405c 100%);
-}
-
-.brand-glow {
-    position: absolute;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-}
-
-.brand-glow-one {
-    width: 520px;
-    height: 520px;
-    right: -210px;
-    top: -120px;
-}
-
-.brand-glow-two {
-    width: 360px;
-    height: 360px;
-    left: -210px;
-    bottom: -130px;
-}
-</style>

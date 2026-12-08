@@ -23,7 +23,7 @@
 
 - A Central de Recepção permanece como tela operacional principal e mantém o layout atual.
 - As mesas possuem controle operacional próprio, independente de pedidos, comandas ou integração com o SisFood.
-- Os status operacionais utilizados são Livre, Reservada, Ocupada e Limpeza.
+- Os status operacionais utilizados são Livre, Reservada e Ocupada.
 - Ao acomodar uma reserva ou cliente da fila, a mesa é registrada como Ocupada.
 - Cada acomodação gera um registro independente na fila de primeiros atendimentos.
 - A fila de primeiros atendimentos não altera nem depende do status da mesa.
@@ -38,7 +38,7 @@
 - Painel TV somente leitura.
 - Integrações e notificações, caso estejam disponíveis no futuro.
 
-## Etapa 01.3 — Auxiliar de Salão
+## Etapa 01.3 — Auxiliar de Salão (removida)
 
 - Criada a página mobile /auxiliar-salao, preservando a Central de Recepção.
 - O auxiliar visualiza as 50 mesas com números grandes e filtros para Ocupadas e Aguardando limpeza.
@@ -48,7 +48,7 @@
 - A liberação física não representa fechamento de comanda e não consulta nem integra o SisFood.
 - A página reutiliza o cadastro operacional existente de mesas.
 
-## Etapa 01.4 — Evolução do fluxo de limpeza
+## Etapa 01.4 — Evolução do fluxo de limpeza (removida)
 
 - Estados operacionais de limpeza: Aguardando limpeza, Em limpeza e Limpeza concluída.
 - O auxiliar pode iniciar a limpeza diretamente após confirmar que os clientes saíram.
@@ -56,4 +56,10 @@
 - A atribuição da limpeza é protegida no servidor para impedir dupla assunção simultânea.
 - Início, conclusão, funcionário responsável e duração da limpeza são persistidos.
 - A recepção pode solicitar limpeza e acompanha os estados no mapa.
+
+## Revisão do escopo — Auxiliar de Salão
+
+- O módulo Auxiliar de Salão e o fluxo operacional de limpeza foram removidos do produto.
+- O mapa de mesas volta a trabalhar somente com os estados Livre, Reservada e Ocupada.
+- As migrações históricas de limpeza são preservadas; uma nova migração normaliza os registros antigos e remove os campos específicos.
 - As telas são preparadas para atualização periódica das situações operacionais.

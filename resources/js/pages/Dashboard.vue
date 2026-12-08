@@ -11,28 +11,28 @@ defineOptions({
 const metrics = [
     {
         label: 'Reservas de hoje',
-        value: '18',
+        value: '0',
         detail: '4 aguardando confirmação',
         icon: 'mdi-calendar-check-outline',
         color: 'primary',
     },
     {
         label: 'Mesas ocupadas',
-        value: '07 / 18',
+        value: '0 / 0',
         detail: '39% da capacidade',
         icon: 'mdi-table-chair',
         color: 'success',
     },
     {
         label: 'Fila de espera',
-        value: '03',
+        value: '0',
         detail: 'Tempo médio: 18 min',
         icon: 'mdi-account-clock-outline',
         color: 'warning',
     },
     {
         label: 'Chamados ativos',
-        value: '02',
+        value: '0',
         detail: 'Atenção da equipe',
         icon: 'mdi-bell-ring-outline',
         color: 'error',
@@ -75,6 +75,9 @@ const queue = [
     { name: 'João Almeida', people: '4 pessoas', elapsed: '14 min' },
     { name: 'Patrícia Ramos', people: '3 pessoas', elapsed: '22 min' },
 ];
+
+reservations.length = 0;
+queue.length = 0;
 </script>
 
 <template>
@@ -89,9 +92,7 @@ const queue = [
                     <p class="text-overline font-weight-bold mb-1 text-primary">
                         Domingo, 07 de dezembro
                     </p>
-                    <h1
-                        class="text-h4 text-md-h3 font-weight-bold text-brown-darken-4"
-                    >
+                    <h1 class="text-h4 text-md-h3 font-weight-bold text-white">
                         Bom dia, equipe!
                     </h1>
                     <p class="text-body-1 text-medium-emphasis mt-2">
@@ -119,7 +120,7 @@ const queue = [
                                     {{ metric.label }}
                                 </p>
                                 <p
-                                    class="text-h4 font-weight-bold text-brown-darken-4 mt-2"
+                                    class="text-h4 font-weight-bold mt-2 text-white"
                                 >
                                     {{ metric.value }}
                                 </p>
@@ -133,7 +134,11 @@ const queue = [
                             </v-avatar>
                         </div>
                         <p class="text-caption text-medium-emphasis mt-4">
-                            {{ metric.detail }}
+                            {{
+                                metric.value === '0' || metric.value === '0 / 0'
+                                    ? 'Nenhum dado cadastrado'
+                                    : metric.detail
+                            }}
                         </p>
                     </v-card>
                 </v-col>
@@ -271,7 +276,7 @@ const queue = [
                 </div>
                 <div class="table-grid">
                     <div
-                        v-for="table in 18"
+                        v-for="table in 0"
                         :key="table"
                         class="floor-table"
                         :class="{
@@ -290,14 +295,14 @@ const queue = [
 
 <style scoped>
 .cantinho-page {
-    background: #f8f4ee;
+    background: #0e1729;
     min-height: calc(100vh - 48px);
 }
 .metric-card {
-    border: 1px solid #e7ded3;
+    border: 1px solid #3b485c;
 }
 .reservation-item {
-    border-bottom: 1px solid #eee6dc;
+    border-bottom: 1px solid #3b485c;
 }
 .reservation-item:last-child {
     border-bottom: 0;
@@ -317,21 +322,21 @@ const queue = [
     align-items: center;
     justify-content: center;
     gap: 3px;
-    border: 1px solid #d9e5dc;
+    border: 1px solid #75d29c;
     border-radius: 12px;
-    color: #4d8061;
-    background: #f2f8f3;
+    color: #75d29c;
+    background: rgb(var(--v-theme-success), 0.12);
     font-weight: 700;
 }
 .floor-table.occupied {
-    border-color: #ecc9c4;
-    color: #b84942;
-    background: #fdf2f0;
+    border-color: #f38176;
+    color: #f38176;
+    background: rgb(var(--v-theme-error), 0.12);
 }
 .floor-table.reserved {
-    border-color: #f0d39d;
-    color: #c98a38;
-    background: #fff8e9;
+    border-color: #ffb15c;
+    color: #ffb15c;
+    background: rgb(var(--v-theme-warning), 0.12);
 }
 .status-dot {
     width: 8px;
@@ -339,13 +344,13 @@ const queue = [
     border-radius: 50%;
     display: inline-block;
     margin-right: 4px;
-    background: #4d8061;
+    background: #75d29c;
 }
 .status-dot.occupied {
-    background: #b84942;
+    background: #f38176;
 }
 .status-dot.reserved {
-    background: #c98a38;
+    background: #ffb15c;
 }
 @media (max-width: 600px) {
     .table-grid {

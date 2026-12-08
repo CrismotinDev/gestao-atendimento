@@ -32,26 +32,26 @@ export const vuetify = createVuetify({
         },
     },
     theme: {
-        defaultTheme: 'cantinhoLight',
+        defaultTheme: 'cantinhoDark',
         themes: {
-            cantinhoLight: {
-                dark: false,
+            cantinhoDark: {
+                dark: true,
                 colors: {
-                    primary: '#B85C38',
-                    secondary: '#D39B62',
-                    accent: '#E7B65A',
-                    background: '#F8F4EE',
-                    surface: '#FFFFFF',
-                    'surface-variant': '#F0E8DE',
-                    error: '#B84942',
-                    success: '#4D8061',
-                    info: '#557A9B',
-                    warning: '#C98A38',
+                    primary: '#F06B24',
+                    secondary: '#FF8A3D',
+                    accent: '#FFB15C',
+                    background: '#0E1729',
+                    surface: '#1D2A3D',
+                    'surface-variant': '#344054',
+                    error: '#F38176',
+                    success: '#75D29C',
+                    info: '#94B9EF',
+                    warning: '#FFB15C',
                 },
                 variables: {
-                    'border-color': '#E7DED3',
+                    'border-color': '#3B485C',
                     'border-opacity': 1,
-                    'high-emphasis-opacity': 0.88,
+                    'high-emphasis-opacity': 0.94,
                     'medium-emphasis-opacity': 0.68,
                 },
             },
@@ -61,6 +61,7 @@ export const vuetify = createVuetify({
         VCard: {
             rounded: 'lg',
             elevation: 0,
+            color: 'surface',
         },
         VBtn: {
             rounded: 'lg',

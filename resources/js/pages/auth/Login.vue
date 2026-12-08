@@ -13,14 +13,11 @@ import { register } from '@/routes';
 /* @end-chisel-registration */
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-/* @chisel-passkeys */
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
-/* @end-chisel-passkeys */
 
 defineOptions({
     layout: {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        title: 'Acesse sua conta',
+        description: 'Informe seu e-mail e sua senha para entrar',
     },
 });
 
@@ -31,7 +28,7 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Log in" />
+    <Head title="Entrar" />
 
     <div
         v-if="status"
@@ -39,10 +36,6 @@ defineProps<{
     >
         {{ status }}
     </div>
-
-    <!-- @chisel-passkeys -->
-    <PasskeyVerify />
-    <!-- @end-chisel-passkeys -->
 
     <Form
         v-bind="store.form()"
@@ -52,30 +45,37 @@ defineProps<{
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="username">Nome de usuário</Label>
                 <Input
-                    id="email"
-                    type="email"
-                    name="email"
+                    id="username"
+                    type="text"
+                    name="username"
                     required
                     v-focus
                     :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
+                    autocomplete="username"
+                    placeholder="cris"
                 />
-                <InputError :message="errors.email" />
+                <InputError
+                    :message="
+                        errors.username ===
+                        'These credentials do not match our records.'
+                            ? 'Nome de usuário ou senha inválidos.'
+                            : errors.username
+                    "
+                />
             </div>
 
             <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
+                    <Label for="password">Senha</Label>
                     <TextLink
                         v-if="canResetPassword"
                         :href="request()"
                         class="text-sm"
                         :tabindex="5"
                     >
-                        Forgot your password?
+                        Esqueceu sua senha?
                     </TextLink>
                 </div>
                 <PasswordInput
@@ -84,7 +84,7 @@ defineProps<{
                     required
                     :tabindex="2"
                     autocomplete="current-password"
-                    placeholder="Password"
+                    placeholder="Digite sua senha"
                 />
                 <InputError :message="errors.password" />
             </div>
@@ -92,7 +92,7 @@ defineProps<{
             <div class="flex items-center justify-between">
                 <Label for="remember" class="flex items-center space-x-3">
                     <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
+                    <span>Lembrar de mim</span>
                 </Label>
             </div>
 
@@ -104,14 +104,19 @@ defineProps<{
                 data-test="login-button"
             >
                 <Spinner v-if="processing" />
-                Log in
+                Entrar
             </Button>
         </div>
 
         <!-- @chisel-registration -->
         <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
+            Ainda não possui uma conta?
+            <TextLink
+                :href="register()"
+                :tabindex="5"
+                class="font-semibold text-primary decoration-primary/40"
+                >Criar conta</TextLink
+            >
         </div>
         <!-- @end-chisel-registration -->
     </Form>

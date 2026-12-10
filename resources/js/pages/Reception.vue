@@ -35,6 +35,7 @@ const props = defineProps<{
         status:
             | 'livre'
             | 'reservada'
+            | 'aguardando-atendimento'
             | 'ocupada';
     }>;
     first_service_queue: Array<{
@@ -66,9 +67,11 @@ function normalizeReservations(
 }
 
 const reservations = ref<Reservation[]>(normalizeReservations(props.reservations));
+const tableStatesRef = ref(props.table_states);
+const firstServiceQueueRef = ref(props.first_service_queue);
 function buildTables(reservationList: Reservation[]): ReceptionTable[] {
     const tableStates = new Map(
-        props.table_states.map((table) => [table.table_number, table]),
+        tableStatesRef.value.map((table) => [table.table_number, table]),
     );
     const reservationsByTable = new Map(
         reservationList
@@ -85,13 +88,11 @@ function buildTables(reservationList: Reservation[]): ReceptionTable[] {
         return {
             id,
             capacity: storedTable?.capacity ?? 4,
-            status: storedTable?.status ?? (
-                arrived
-                    ? 'aguardando-atendimento'
-                    : reservation
-                      ? 'reservada'
-                      : 'livre'
-            ),
+            status: arrived
+                ? 'aguardando-atendimento'
+                : reservation
+                  ? 'reservada'
+                  : storedTable?.status ?? 'livre',
             customer: reservation?.name,
             occupiedSince: arrived ? reservation?.time : undefined,
         };
@@ -110,11 +111,15 @@ watch(
 );
 watch(
     () => props.table_states,
-    () => {
+    (value) => {
+        tableStatesRef.value = value;
         tables.value = buildTables(reservations.value);
     },
     { deep: true },
 );
+watch(() => props.first_service_queue, (value) => {
+    firstServiceQueueRef.value = value;
+}, { deep: true });
 const selectedTable = ref<ReceptionTable | null>(null);
 const arrivalReservation = ref<Reservation | null>(null);
 const selectedTableIds = ref<number[]>([]);
@@ -125,6 +130,9 @@ const tableFilter = ref('Todas');
 const tableSearch = ref('');
 const reservationDialog = ref(false);
 const editingReservation = ref<Reservation | null>(null);
+const reservationTableLocked = ref(false);
+const reservationChoiceDialog = ref(false);
+const reservationChoiceTable = ref<ReceptionTable | null>(null);
 const removeReservationDialog = ref(false);
 const reservationToRemove = ref<Reservation | null>(null);
 const reservationForm = useForm({
@@ -133,7 +141,9 @@ const reservationForm = useForm({
     reservation_time: '',
     people: 2,
     table_id: null as number | null,
+    arrive_now: false,
 });
+const reservationSaving = ref(false);
 const waitingDialog = ref(false);
 const waitingGuestForAccommodation = ref<number | null>(null);
 const waitingForm = useForm({ name: '', phone: '', people: 2 });
@@ -142,6 +152,14 @@ const transferTargetTable = ref<number | null>(null);
 const capacityDialog = ref(false);
 const capacityTableId = ref<number | null>(null);
 const capacityForm = useForm({ capacity: 4 });
+const closeEventDialog = ref(false);
+const closeEventConfirmation = ref('');
+const closeEventForm = useForm({ confirmation: '' });
+const canCloseEvent = computed(() =>
+    ['ENCERRAR EVENTO', 'PODE ENCERRAR'].includes(
+        closeEventConfirmation.value.trim().toUpperCase(),
+    ),
+);
 const waitingQueue = computed(() =>
     props.waiting_queue.map((guest) => ({
         id: guest.id,
@@ -152,7 +170,7 @@ const waitingQueue = computed(() =>
     })),
 );
 const firstServiceQueue = computed(() =>
-    props.first_service_queue.map((item) => ({
+    firstServiceQueueRef.value.map((item) => ({
         table: item.table_number,
         people: item.people,
         seated: item.seated_at.slice(11, 16),
@@ -187,15 +205,50 @@ function refreshReceptionTables() {
     if (!receptionPageActive || receptionRefreshInFlight) return;
 
     receptionRefreshInFlight = true;
-    router.reload({
-        only: ['table_states', 'first_service_queue'],
-        onFinish: () => {
+    fetch('/recepcao/dados', {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+    })
+        .then((response) => response.ok ? response.json() : Promise.reject())
+        .then((data) => {
+            tableStatesRef.value = data.table_states;
+            firstServiceQueueRef.value = data.first_service_queue;
+            tables.value = buildTables(reservations.value);
+        })
+        .catch(() => undefined)
+        .finally(() => {
             receptionRefreshInFlight = false;
-            if (receptionPageActive) {
-                receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 10000);
-            }
+            if (receptionPageActive) receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 10000);
+        });
+}
+
+async function receptionRequest<T>(url: string, method = 'POST', body?: unknown): Promise<T> {
+    const metaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const cookieToken = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.split('=')[1];
+    const csrfToken = metaToken || (cookieToken ? decodeURIComponent(cookieToken) : '');
+    const response = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest',
         },
+        body: body === undefined ? undefined : JSON.stringify(body),
     });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        console.error('Falha na operação da recepção', response.status, data);
+        throw new Error(data.message ?? 'Não foi possível concluir a operação.');
+    }
+
+    return data as T;
 }
 
 onMounted(() => {
@@ -207,34 +260,72 @@ onBeforeUnmount(() => {
     if (receptionRefreshTimer) window.clearTimeout(receptionRefreshTimer);
 });
 
-function submitReservation() {
-    const onSuccess = () => {
+function applySavedReservation(saved: typeof props.reservations[number]) {
+    const normalized = normalizeReservations([saved])[0];
+    const existingIndex = reservations.value.findIndex((item) => item.id === normalized.id);
+
+    if (existingIndex >= 0) {
+        reservations.value[existingIndex] = normalized;
+    } else {
+        reservations.value.push(normalized);
+    }
+
+    reservations.value.sort((a, b) => a.time.localeCompare(b.time));
+    tables.value = buildTables(reservations.value);
+}
+
+async function submitReservation() {
+    if (reservationSaving.value) return;
+
+    reservationSaving.value = true;
+    reservationForm.clearErrors();
+
+    const method = editingReservation.value ? 'PUT' : 'POST';
+    const url = editingReservation.value
+        ? `/reservas/${editingReservation.value.id}`
+        : '/reservas';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+    try {
+        const response = await fetch(url, {
+            method,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(reservationForm.data()),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 422) {
+            reservationForm.setError(data.errors ?? { name: data.message ?? 'Confira os dados informados.' });
+            return;
+        }
+
+        if (!response.ok) throw new Error(data.message ?? 'Não foi possível salvar a reserva.');
+
+        applySavedReservation(data.reservation);
         reservationDialog.value = false;
         editingReservation.value = null;
         reservationForm.reset();
-    };
-
-    if (editingReservation.value) {
-        reservationForm.put(`/reservas/${editingReservation.value.id}`, {
-            preserveScroll: true,
-            only: ['reservations', 'table_states'],
-            onSuccess,
-        });
-        return;
+    } catch (error) {
+        reservationForm.setError('name', error instanceof Error ? error.message : 'Não foi possível salvar a reserva.');
+    } finally {
+        reservationSaving.value = false;
     }
-
-    reservationForm.post('/reservas', {
-        preserveScroll: true,
-        only: ['reservations', 'table_states'],
-        onSuccess,
-    });
 }
 
-function startNewReservation() {
+function startNewReservation(tableId?: number, arriveNow = false) {
     editingReservation.value = null;
+    reservationTableLocked.value = tableId !== undefined;
     reservationForm.reset();
     reservationForm.clearErrors();
     reservationForm.people = 2;
+    reservationForm.table_id = tableId ?? null;
+    reservationForm.arrive_now = arriveNow;
     reservationDialog.value = true;
 }
 
@@ -243,6 +334,26 @@ function startWaitingGuest() {
     waitingForm.clearErrors();
     waitingForm.people = 2;
     waitingDialog.value = true;
+}
+
+function openCloseEventDialog() {
+    closeEventConfirmation.value = '';
+    closeEventForm.clearErrors();
+    closeEventDialog.value = true;
+}
+
+function closeEvent() {
+    if (!canCloseEvent.value) return;
+
+    closeEventForm.confirmation = closeEventConfirmation.value.trim().toUpperCase();
+    closeEventForm.post('/evento/encerrar', {
+        preserveScroll: true,
+        onSuccess: () => {
+            closeEventDialog.value = false;
+            closeEventConfirmation.value = '';
+            closeEventForm.reset();
+        },
+    });
 }
 
 function submitWaitingGuest() {
@@ -275,12 +386,22 @@ function accommodateWaitingGuest(guest: { id: number; name: string; people: numb
 
 function selectTable(table: ReceptionTable) {
     if (table.status === 'livre') {
-        startNewReservation();
-        reservationForm.table_id = table.id;
+        reservationChoiceTable.value = table;
+        reservationChoiceDialog.value = true;
         return;
     }
 
     selectedTable.value = table;
+}
+
+function chooseReservationMode(arriveNow: boolean) {
+    const tableId = reservationChoiceTable.value?.id;
+    reservationChoiceDialog.value = false;
+    reservationChoiceTable.value = null;
+
+    if (tableId) {
+        startNewReservation(tableId, arriveNow);
+    }
 }
 
 function reservationForTable(table: ReceptionTable) {
@@ -290,7 +411,7 @@ function reservationForTable(table: ReceptionTable) {
     );
 }
 
-function confirmArrivalFromTable() {
+async function confirmArrivalFromTable() {
     if (!selectedTable.value) return;
 
     const table = selectedTable.value;
@@ -298,16 +419,18 @@ function confirmArrivalFromTable() {
 
     if (!reservation) return;
 
-    router.post(
-        '/reservas/' + reservation.id + '/acomodar',
-        { table_id: table.id },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                selectedTable.value = null;
-            },
-        },
-    );
+    try {
+        await receptionRequest(`/reservas/${reservation.id}/acomodar`, 'POST', { table_id: table.id });
+        reservations.value = reservations.value.map((item) =>
+            item.id === reservation.id ? { ...item, tableId: table.id, status: 'Chegou' } : item,
+        );
+        tables.value = buildTables(reservations.value);
+        const updatedTable = tables.value.find((item) => item.id === table.id);
+        if (updatedTable) updatedTable.status = 'aguardando-atendimento';
+        selectedTable.value = null;
+    } catch {
+        return;
+    }
 }
 
 function tableStatusLabel(status: ReceptionTable['status']) {
@@ -320,15 +443,25 @@ function tableStatusLabel(status: ReceptionTable['status']) {
             : 'Ocupada';
 }
 
-function releaseSelectedTable() {
+async function releaseSelectedTable() {
     if (!selectedTable.value || !['ocupada', 'aguardando-atendimento'].includes(selectedTable.value.status)) return;
 
-    router.post('/mesas/' + selectedTable.value.id + '/liberar', {}, {
-        preserveScroll: true,
-        onSuccess: () => {
-            selectedTable.value = null;
-        },
-    });
+    const tableId = selectedTable.value.id;
+
+    try {
+        await receptionRequest(`/mesas/${tableId}/liberar`);
+        reservations.value = reservations.value.map((reservation) =>
+            reservation.tableId === tableId && reservation.status === 'Chegou'
+                ? { ...reservation, tableId: undefined }
+                : reservation,
+        );
+        tables.value = buildTables(reservations.value);
+        const table = tables.value.find((item) => item.id === tableId);
+        if (table) table.status = 'livre';
+        selectedTable.value = null;
+    } catch {
+        return;
+    }
 }
 
 function openTransferDialog() {
@@ -338,21 +471,30 @@ function openTransferDialog() {
     transferDialog.value = true;
 }
 
-function transferSelectedTable() {
+async function transferSelectedTable() {
     if (!selectedTable.value || !transferTargetTable.value) return;
 
-    router.post(
-        '/mesas/' + selectedTable.value.id + '/transferir',
-        { target_table_id: transferTargetTable.value },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                transferDialog.value = false;
-                selectedTable.value = null;
-                transferTargetTable.value = null;
-            },
-        },
-    );
+    const sourceId = selectedTable.value.id;
+    const targetId = transferTargetTable.value;
+
+    try {
+        await receptionRequest(`/mesas/${sourceId}/transferir`, 'POST', { target_table_id: targetId });
+        reservations.value = reservations.value.map((reservation) =>
+            reservation.tableId === sourceId
+                ? { ...reservation, tableId: targetId }
+                : reservation,
+        );
+        tables.value = buildTables(reservations.value);
+        const source = tables.value.find((table) => table.id === sourceId);
+        const target = tables.value.find((table) => table.id === targetId);
+        if (source) source.status = 'livre';
+        if (target) target.status = selectedTableQueue.value ? 'aguardando-atendimento' : 'ocupada';
+        transferDialog.value = false;
+        selectedTable.value = null;
+        transferTargetTable.value = null;
+    } catch {
+        return;
+    }
 }
 
 const capacityTableOptions = computed(() =>
@@ -381,23 +523,25 @@ function selectCapacityTable(tableId: number | null) {
     capacityForm.clearErrors();
 }
 
-function saveTableCapacity() {
+async function saveTableCapacity() {
     if (!capacityTableId.value) return;
 
-    capacityForm.put('/mesas/' + capacityTableId.value + '/capacidade', {
-        preserveScroll: true,
-        only: ['table_states'],
-        onSuccess: () => {
-            if (selectedTable.value?.id === capacityTableId.value) {
-                selectedTable.value.capacity = capacityForm.capacity;
-            }
-            capacityDialog.value = false;
-        },
-    });
+    const tableId = capacityTableId.value;
+
+    try {
+        await receptionRequest(`/mesas/${tableId}/capacidade`, 'PUT', { capacity: capacityForm.capacity });
+        const table = tables.value.find((item) => item.id === tableId);
+        if (table) table.capacity = capacityForm.capacity;
+        if (selectedTable.value?.id === tableId) selectedTable.value.capacity = capacityForm.capacity;
+        capacityDialog.value = false;
+    } catch {
+        return;
+    }
 }
 
 function editReservation(reservation: Reservation) {
     editingReservation.value = reservation;
+    reservationTableLocked.value = false;
     reservationForm.name = reservation.name;
     reservationForm.phone = reservation.phone;
     reservationForm.reservation_time = reservation.time;
@@ -410,6 +554,7 @@ function editReservation(reservation: Reservation) {
 function closeReservationDialog() {
     reservationDialog.value = false;
     editingReservation.value = null;
+    reservationTableLocked.value = false;
     reservationForm.reset();
     reservationForm.clearErrors();
 }
@@ -419,23 +564,21 @@ function removeReservation(reservation: Reservation) {
     removeReservationDialog.value = true;
 }
 
-function confirmRemoveReservation() {
+async function confirmRemoveReservation() {
     if (!reservationToRemove.value) return;
 
-    router.delete(`/reservas/${reservationToRemove.value.id}`, {
-        preserveScroll: true,
-        onSuccess: () => {
-            reservations.value = reservations.value.filter(
-                (reservation) =>
-                    reservation.id !== reservationToRemove.value?.id,
-            );
-            tables.value = buildTables(reservations.value);
-        },
-        onFinish: () => {
-            removeReservationDialog.value = false;
-            reservationToRemove.value = null;
-        },
-    });
+    const reservationId = reservationToRemove.value.id;
+
+    try {
+        await receptionRequest(`/reservas/${reservationId}`, 'DELETE');
+        reservations.value = reservations.value.filter((reservation) => reservation.id !== reservationId);
+        tables.value = buildTables(reservations.value);
+    } catch {
+        return;
+    } finally {
+        removeReservationDialog.value = false;
+        reservationToRemove.value = null;
+    }
 }
 
 const filteredReservations = computed(() =>
@@ -468,6 +611,12 @@ const freeTablesForReservation = computed(() =>
                 !reservedTableIds.value.has(table.id)) ||
             table.id === editingReservation.value?.tableId,
     ),
+);
+const freeTableOptions = computed(() =>
+    freeTablesForReservation.value.map((table) => ({
+        title: `Mesa ${String(table.id).padStart(2, '0')}`,
+        value: table.id,
+    })),
 );
 
 const indicators = computed(() => [
@@ -553,23 +702,40 @@ function cancelArrival() {
     changingArrivalTable.value = false;
 }
 
-function accommodate() {
+async function accommodate() {
     if (!arrivalReservation.value || selectedTableIds.value.length === 0)
         return;
+
+    const tableId = selectedTableIds.value[0];
+
     if (waitingGuestForAccommodation.value) {
-        router.post(
-            `/fila-espera/${waitingGuestForAccommodation.value}/acomodar`,
-            { table_id: selectedTableIds.value[0] },
-            { preserveScroll: true, onSuccess: cancelArrival },
-        );
+        try {
+            await receptionRequest(`/fila-espera/${waitingGuestForAccommodation.value}/acomodar`, 'POST', { table_id: tableId });
+            tables.value = buildTables(reservations.value);
+            const updatedTable = tables.value.find((item) => item.id === tableId);
+            if (updatedTable) updatedTable.status = 'aguardando-atendimento';
+            cancelArrival();
+            router.reload({ only: ['waiting_queue'] });
+        } catch {
+            return;
+        }
         return;
     }
 
-    router.post(
-        '/reservas/' + arrivalReservation.value.id + '/acomodar',
-        { table_id: selectedTableIds.value[0] },
-        { preserveScroll: true, onSuccess: cancelArrival },
-    );
+    const reservationId = arrivalReservation.value.id;
+
+    try {
+        await receptionRequest(`/reservas/${reservationId}/acomodar`, 'POST', { table_id: tableId });
+        reservations.value = reservations.value.map((item) =>
+            item.id === reservationId ? { ...item, tableId, status: 'Chegou' } : item,
+        );
+        tables.value = buildTables(reservations.value);
+        const updatedTable = tables.value.find((item) => item.id === tableId);
+        if (updatedTable) updatedTable.status = 'aguardando-atendimento';
+        cancelArrival();
+    } catch {
+        return;
+    }
 }
 </script>
 
@@ -577,6 +743,18 @@ function accommodate() {
     <Head title="Central de Recepção" />
     <div class="reception-page">
         <v-container fluid class="ma-0 pa-3">
+            <div class="d-flex justify-end mb-3">
+                <v-btn
+                    color="error"
+                    variant="tonal"
+                    prepend-icon="mdi-power"
+                    class="text-none"
+                    @click="openCloseEventDialog"
+                >
+                    Encerrar evento
+                </v-btn>
+            </div>
+
             <header v-if="false" class="reception-header mb-4">
                 <div class="d-flex align-center ga-3">
                     <v-avatar color="primary" variant="tonal" size="42"
@@ -683,6 +861,45 @@ function accommodate() {
         </v-container>
     </div>
 
+    <v-dialog v-model="closeEventDialog" max-width="560" persistent>
+        <v-card rounded="xl">
+            <v-card-title class="d-flex align-center ga-3 px-5 pt-5">
+                <v-avatar color="error" variant="tonal" size="40">
+                    <v-icon icon="mdi-power" />
+                </v-avatar>
+                <span>Encerrar evento</span>
+            </v-card-title>
+            <v-card-text class="px-5">
+                <v-alert type="warning" variant="tonal" rounded="lg" class="mb-4">
+                    Esta ação finalizará os atendimentos, cancelará a fila pendente e liberará as mesas do evento.
+                </v-alert>
+                <div class="text-body-2 text-medium-emphasis mb-4">
+                    Reservas e clientes que ainda aguardam também serão encerrados. Esta ação não pode ser desfeita automaticamente.
+                </div>
+                <v-text-field
+                    v-model="closeEventConfirmation"
+                    label="Digite ENCERRAR EVENTO ou PODE ENCERRAR para confirmar"
+                    variant="outlined"
+                    autocomplete="off"
+                    :error-messages="closeEventForm.errors.confirmation"
+                />
+            </v-card-text>
+            <v-card-actions class="px-5 pb-5">
+                <v-spacer />
+                <v-btn variant="text" @click="closeEventDialog = false">Cancelar</v-btn>
+                <v-btn
+                    color="error"
+                    variant="flat"
+                    :loading="closeEventForm.processing"
+                    :disabled="!canCloseEvent"
+                    @click="closeEvent"
+                >
+                    Encerrar tudo
+                </v-btn>
+            </v-card-actions>
+        </v-card>
+    </v-dialog>
+
     <v-dialog v-model="waitingDialog" max-width="520">
         <v-card class="pa-2">
             <v-card-title>Adicionar à fila</v-card-title>
@@ -718,10 +935,34 @@ function accommodate() {
         </v-card>
     </v-dialog>
 
+    <v-dialog v-model="reservationChoiceDialog" max-width="520">
+        <v-card rounded="xl">
+            <v-card-title class="px-5 pt-5">Mesa {{ String(reservationChoiceTable?.id ?? '').padStart(2, '0') }}</v-card-title>
+            <v-card-text class="px-5">
+                <div class="text-body-1 font-weight-medium mb-1">Como deseja registrar esta mesa?</div>
+                <div class="text-body-2 text-medium-emphasis">
+                    Escolha se o cliente está apenas reservando ou se já chegou e deve entrar no atendimento.
+                </div>
+            </v-card-text>
+            <v-card-actions class="d-flex flex-column align-stretch ga-2 px-5 pb-5">
+                <v-btn color="info" variant="tonal" prepend-icon="mdi-calendar-clock-outline" @click="chooseReservationMode(false)">
+                    Somente reservar
+                </v-btn>
+                <v-btn color="primary" variant="flat" prepend-icon="mdi-account-check-outline" @click="chooseReservationMode(true)">
+                    Cliente chegou — pedir atendimento
+                </v-btn>
+                <v-btn variant="text" @click="reservationChoiceDialog = false">Cancelar</v-btn>
+            </v-card-actions>
+        </v-card>
+    </v-dialog>
+
     <v-dialog v-model="reservationDialog" max-width="700">
         <v-card class="pa-2">
-            <v-card-title>{{ editingReservation ? 'Editar reserva' : 'Nova reserva' }}</v-card-title>
+            <v-card-title>{{ editingReservation ? 'Editar reserva' : reservationForm.arrive_now ? 'Cliente chegou' : 'Nova reserva' }}</v-card-title>
             <v-card-text>
+                <v-alert v-if="reservationForm.arrive_now" type="info" variant="tonal" rounded="lg" class="mb-4">
+                    Ao salvar, a mesa será marcada como aguardando atendimento e entrará na fila do salão.
+                </v-alert>
                 <v-text-field
                     v-model="reservationForm.name"
                     label="Nome do cliente"
@@ -738,11 +979,10 @@ function accommodate() {
                     <v-select
                         v-model="reservationForm.table_id"
                         label="Mesa"
-                        :items="freeTablesForReservation"
-                        item-title="id"
-                        item-value="id"
+                        :items="freeTableOptions"
                         variant="outlined"
-                        clearable
+                        :clearable="!reservationTableLocked"
+                        :disabled="reservationTableLocked"
                     />
                     <v-text-field
                         v-model="reservationForm.reservation_time"
@@ -803,9 +1043,10 @@ function accommodate() {
                 >
                 <v-btn
                     color="primary"
-                    :loading="reservationForm.processing"
+                    :loading="reservationSaving"
+                    :disabled="reservationSaving"
                     @click="submitReservation"
-                    >Salvar reserva</v-btn
+                    >{{ reservationForm.arrive_now ? 'Salvar e pedir atendimento' : 'Salvar reserva' }}</v-btn
                 >
             </v-card-actions>
         </v-card>

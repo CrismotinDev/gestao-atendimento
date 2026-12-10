@@ -1,16 +1,7 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-/* @chisel-registration */
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import { register } from '@/routes';
-/* @end-chisel-registration */
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -25,99 +16,137 @@ defineProps<{
     status?: string;
     canResetPassword: boolean;
 }>();
+
+const showPassword = ref(false);
 </script>
 
 <template>
     <Head title="Entrar" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
+    <v-alert v-if="status" type="success" variant="tonal" class="mb-4">
         {{ status }}
-    </div>
+    </v-alert>
 
     <Form
         v-bind="store.form()"
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
+        class="login-form"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="username">Nome de usuário</Label>
-                <Input
-                    id="username"
-                    type="text"
-                    name="username"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="username"
-                    placeholder="cris"
-                />
-                <InputError
-                    :message="
-                        errors.username ===
-                        'These credentials do not match our records.'
-                            ? 'Nome de usuário ou senha inválidos.'
-                            : errors.username
-                    "
-                />
-            </div>
+        <v-text-field
+            id="username"
+            name="username"
+            label="Nome de usuário"
+            type="text"
+            autocomplete="username"
+            placeholder="cris"
+            variant="outlined"
+            density="comfortable"
+            autofocus
+            required
+            :error-messages="errors.username === 'These credentials do not match our records.' ? 'Nome de usuário ou senha inválidos.' : errors.username"
+        />
 
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Senha</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-sm"
-                        :tabindex="5"
-                    >
-                        Esqueceu sua senha?
-                    </TextLink>
-                </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    placeholder="Digite sua senha"
-                />
-                <InputError :message="errors.password" />
-            </div>
+        <v-text-field
+            id="password"
+            name="password"
+            label="Senha"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
+            placeholder="Digite sua senha"
+            variant="outlined"
+            density="comfortable"
+            required
+            :error-messages="errors.password"
+            :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+            @click:append-inner="showPassword = !showPassword"
+        >
+            <template #append-inner>
+                <v-btn
+                    icon
+                    size="small"
+                    variant="text"
+                    :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+                    @click="showPassword = !showPassword"
+                >
+                    <v-icon :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" />
+                </v-btn>
+            </template>
+        </v-text-field>
 
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Lembrar de mim</span>
-                </Label>
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
-            >
-                <Spinner v-if="processing" />
-                Entrar
-            </Button>
+        <div class="login-options">
+            <v-checkbox
+                id="remember"
+                name="remember"
+                label="Lembrar de mim"
+                density="compact"
+                hide-details
+            />
+            <Link v-if="canResetPassword" :href="request()" class="forgot-link">
+                Esqueceu sua senha?
+            </Link>
         </div>
 
-        <!-- @chisel-registration -->
-        <div class="text-center text-sm text-muted-foreground">
+        <v-btn
+            type="submit"
+            color="primary"
+            size="large"
+            block
+            :loading="processing"
+            class="login-button"
+        >
+            Entrar
+        </v-btn>
+
+        <div class="register-link">
             Ainda não possui uma conta?
-            <TextLink
-                :href="register()"
-                :tabindex="5"
-                class="font-semibold text-primary decoration-primary/40"
-                >Criar conta</TextLink
-            >
+            <Link :href="register()">Criar conta</Link>
         </div>
-        <!-- @end-chisel-registration -->
     </Form>
 </template>
+
+<style scoped>
+.login-form {
+    display: grid;
+    gap: 18px;
+}
+
+.login-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.login-options :deep(.v-selection-control) {
+    min-height: 32px;
+}
+
+.forgot-link,
+.register-link a {
+    color: #ffb15c;
+    text-decoration: none;
+}
+
+.forgot-link:hover,
+.register-link a:hover {
+    text-decoration: underline;
+}
+
+.login-button {
+    margin-top: 8px;
+}
+
+.register-link {
+    color: rgba(245, 247, 251, 0.68);
+    text-align: center;
+    font-size: 14px;
+}
+
+@media (max-width: 520px) {
+    .login-options {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+</style>

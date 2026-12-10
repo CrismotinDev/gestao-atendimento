@@ -19,4 +19,9 @@ class DiningTable extends Model
             'capacity' => 'integer',
         ];
     }
+
+    public function getRouteKeyName(): string
+    {
+        return 'table_number';
+    }
 }

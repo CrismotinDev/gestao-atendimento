@@ -175,4 +175,42 @@ class ReceptionService
             ]);
         });
     }
+
+    public function closeEvent(): void
+    {
+        DB::transaction(function (): void {
+            $now = now();
+
+            FirstServiceQueue::query()
+                ->where('status', 'Aguardando atendimento')
+                ->update([
+                    'status' => 'Cancelado',
+                    'cancelled_at' => $now,
+                    'cancellation_reason' => 'Evento encerrado manualmente.',
+                ]);
+
+            FirstServiceQueue::query()
+                ->where('status', 'Em atendimento')
+                ->update([
+                    'status' => 'ConcluÃ­do',
+                    'completed_at' => $now,
+                ]);
+
+            DiningTable::query()
+                ->whereIn('status', ['reservada', 'aguardando-atendimento', 'ocupada', 'limpeza'])
+                ->update(['status' => 'livre']);
+
+            Reservation::query()
+                ->whereDate('reservation_date', today())
+                ->whereIn('status', ['Aguardando', 'Confirmada', 'Chegou'])
+                ->update([
+                    'status' => 'Encerrada',
+                    'table_id' => null,
+                ]);
+
+            WaitingGuest::query()
+                ->where('status', 'Aguardando')
+                ->update(['status' => 'Encerrado']);
+        });
+    }
 }

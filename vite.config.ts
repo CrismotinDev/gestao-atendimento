@@ -31,10 +31,12 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
-    server: {
+        server: {
         host: '0.0.0.0',
         hmr: {
-            host: '192.168.0.106',
+            // O navegador acessa a aplicação por localhost:8050. Usar um IP
+            // fixo aqui faz o Vue tentar carregar o bundle em outro endereço.
+            host: 'localhost',
         },
         watch: {
             ignored: [

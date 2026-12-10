@@ -35,6 +35,7 @@ const exceptionForm = useForm({ exception_justification: '' });
 const assignments = reactive<Record<number, number | null>>({});
 const queueArea = ref<HTMLElement | null>(null);
 const expanded = ref(false);
+const tvMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tv') === '1';
 let clockTimer: number | undefined;
 let refreshTimer: number | undefined;
 let refreshing = false;
@@ -198,6 +199,9 @@ onMounted(() => {
     refreshTimer = window.setInterval(refreshServiceDesk, 3000);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     document.addEventListener('fullscreenchange', updateExpandedState);
+    if (tvMode) {
+        window.setTimeout(() => { toggleExpand().catch(() => undefined); }, 150);
+    }
 });
 
 onBeforeUnmount(() => {
@@ -211,15 +215,15 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Atendimento do Salão" />
 
-    <v-container fluid class="pa-0 px-3 pt-3 pb-4 px-md-7">
-        <ScreenHeader title="Atendimento do Salão" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group">
+    <v-container fluid :class="tvMode ? 'pa-0' : 'pa-0 px-3 pt-3 pb-4 px-md-7'">
+        <ScreenHeader v-if="!tvMode" title="Atendimento do Salão" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group">
             <template #actions>
                 <div class="text-h6 font-weight-bold">{{ currentTime }}</div>
                 <v-chip color="primary" variant="flat">Evento: Almoço</v-chip>
             </template>
         </ScreenHeader>
-        <div ref="queueArea" class="bg-surface rounded-xl overflow-hidden">
-        <v-card rounded="xl" color="surface" class="overflow-hidden">
+        <div ref="queueArea" class="bg-surface overflow-hidden" :class="tvMode ? 'rounded-0' : 'rounded-xl'">
+        <v-card :rounded="tvMode ? '0' : 'xl'" color="surface" class="overflow-hidden">
             <div v-if="false" class="d-flex flex-wrap align-center justify-space-between ga-4 px-4 px-md-6 py-2 border-b">
                 <div class="d-flex align-center ga-3"><v-icon color="primary" icon="mdi-account-group" size="38" /><div><div class="text-h5 font-weight-bold">Mesas aguardando atendimento</div><div class="text-subtitle-1 text-medium-emphasis">Por ordem de acomodação</div></div></div>
                 <div class="d-flex align-center ga-4">

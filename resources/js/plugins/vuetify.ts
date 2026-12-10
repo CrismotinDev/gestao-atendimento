@@ -18,6 +18,15 @@ const ptBr = {
     submit: 'Enviar',
     noDataText: 'Nenhum dado disponível',
     noResultsText: 'Nenhum resultado encontrado',
+    dataFooter: {
+        itemsPerPageText: 'Itens por página:',
+        itemsPerPageAllText: 'Todos',
+        firstPage: 'Primeira página',
+        lastPage: 'Última página',
+        nextPage: 'Próxima página',
+        prevPage: 'Página anterior',
+        pageText: '{0}-{1} de {2}',
+    },
 };
 
 export const vuetify = createVuetify({

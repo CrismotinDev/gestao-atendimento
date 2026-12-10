@@ -13,18 +13,19 @@ function navigate(href: NavItem['href']) {
 </script>
 
 <template>
-    <v-list nav density="comfortable" class="pa-2">
+    <v-list nav density="compact" class="pa-1">
         <v-list-item
             v-for="item in items"
             :key="item.title"
             :active="isCurrentUrl(item.href)"
             @click="navigate(item.href)"
             rounded="lg"
+            class="py-1"
         >
             <template #prepend
-                ><component :is="item.icon" :size="20" class="mr-2"
+                ><component :is="item.icon" :size="18" class="mr-1"
             /></template>
-            <v-list-item-title>{{ item.title }}</v-list-item-title>
+            <v-list-item-title class="text-caption">{{ item.title }}</v-list-item-title>
         </v-list-item>
     </v-list>
 </template>

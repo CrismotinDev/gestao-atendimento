@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\ReceptionController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EventController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -11,6 +14,23 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', [ReceptionController::class, 'dashboard'])->name('dashboard');
     Route::get('compras', [PurchaseController::class, 'index'])->name('purchases.index');
+    Route::get('financeiro/despesas', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::get('equipe/funcionarios', [EmployeeController::class, 'index'])->name('employees.index');
+    Route::post('equipe/funcionarios', [EmployeeController::class, 'store'])->name('employees.store');
+    Route::put('equipe/funcionarios/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+    Route::get('eventos', [EventController::class, 'index'])->name('events.index');
+    Route::post('eventos', [EventController::class, 'store'])->name('events.store');
+    Route::put('eventos/{event}', [EventController::class, 'update'])->name('events.update');
+    Route::get('eventos/{event}/contrato', [EventController::class, 'contract'])->name('events.contract');
+    Route::post('financeiro/despesas', [ExpenseController::class, 'store'])->name('expenses.store');
+    Route::put('financeiro/despesas/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
+    Route::post('financeiro/despesas/{expense}/pagar', [ExpenseController::class, 'markPaid'])->name('expenses.pay');
+    Route::post('financeiro/despesas/{expense}/contabilizar', [ExpenseController::class, 'toggleTotals'])->name('expenses.toggle-totals');
+    Route::post('financeiro/despesas/{expense}/cancelar', [ExpenseController::class, 'cancel'])->name('expenses.cancel');
+    Route::delete('financeiro/despesas/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+    Route::post('financeiro/categorias', [ExpenseController::class, 'storeCategory'])->name('expense-categories.store');
+    Route::put('financeiro/categorias/{expenseCategory}', [ExpenseController::class, 'updateCategory'])->name('expense-categories.update');
+    Route::delete('financeiro/categorias/{expenseCategory}', [ExpenseController::class, 'destroyCategory'])->name('expense-categories.destroy');
     Route::post('compras', [PurchaseController::class, 'store'])->name('purchases.store');
     Route::put('compras/{purchaseList}', [PurchaseController::class, 'update'])->name('purchases.update');
     Route::delete('compras/{purchaseList}', [PurchaseController::class, 'destroy'])->name('purchases.destroy');

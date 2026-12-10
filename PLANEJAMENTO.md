@@ -73,3 +73,35 @@
 - Edição, exclusão com confirmação, finalização e duplicação de listas.
 - Compartilhamento manual por WhatsApp usando link `wa.me`, sem API externa ou envio automático.
 - Sem integração com estoque, fornecedores, notas fiscais ou controle financeiro nesta etapa.
+
+## Etapa 03 — Despesas e controle financeiro
+
+- Cadastro configurável de categorias financeiras.
+- Cadastro persistente de despesas com tipo, evento, fornecedor, vencimento e forma de pagamento.
+- Listagem filtrável por período, evento, categoria, tipo, situação, pagamento e descrição.
+- Indicadores de despesas totais, almoço/evento, fixas, outras, pagas, pendentes e vencidas.
+- Marcação de despesas como pagas e cancelamento com usuário e data de operação.
+- Estrutura preparada para comprovantes, despesas recorrentes, integração com compras e fechamento financeiro.
+- Recorrências, integração automática com compras e fechamento por evento ficam para as próximas etapas.
+
+## Etapa 04 — Equipe, escalas e diárias
+
+- Cadastro persistente de funcionários com nome, contato, função principal e funções adicionais.
+- Controle de valor padrão da diária, chave Pix, observações e situação ativo/inativo.
+- Listagem com busca, filtro por situação, paginação, edição e confirmação para inativação/ativação.
+- Menu administrativo `Equipe` criado para receber as próximas telas de funções, escalas, pagamentos e histórico.
+- Escalas, confirmações, controle de presença, pagamentos parciais e integração com despesas ficam para as próximas etapas.
+
+## Etapa 05 — Central de Eventos
+
+- Cadastro persistente de eventos particulares com cliente, data, horários, convidados, modalidade, espaço e observações.
+- Controle das situações comerciais e valores contratados, recebidos e saldo a receber.
+- Central com indicadores, pesquisa, filtros por tipo/situação, cards de próximos eventos e agenda mensal.
+- Menu `Eventos` criado com acesso à Central de eventos.
+- Detalhamento por abas, modelos de cardápio, versões de orçamento, WhatsApp, PDF, checklist e integrações ficam para as próximas etapas.
+
+### Entregue nesta etapa
+
+- Campos contratuais no cadastro de eventos, incluindo CPF do locatário, valor por pessoa, quantidade mínima, cardápio, pagamento, bebidas e taxas.
+- Geração de contrato em PDF a partir dos dados do evento, com identificação e assinatura do LOCADOR Cantinho da Costela.
+- Compartilhamento do contrato por arquivos no dispositivo quando suportado; fallback para abertura do WhatsApp com a mensagem e o link do contrato.

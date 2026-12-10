@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import ScreenHeader from '@/components/ScreenHeader.vue';
+
+defineOptions({ layout: { breadcrumbs: [{ title: 'Atendimento do Salão', href: '/atendimento-salao' }] } });
 
 type Attendance = {
     id: number;
@@ -30,6 +33,8 @@ const priorityDialog = ref(false);
 const priorityAttendance = ref<Attendance | null>(null);
 const exceptionForm = useForm({ exception_justification: '' });
 const assignments = reactive<Record<number, number | null>>({});
+const queueArea = ref<HTMLElement | null>(null);
+const expanded = ref(false);
 let clockTimer: number | undefined;
 let refreshTimer: number | undefined;
 let refreshing = false;
@@ -174,32 +179,64 @@ function refreshWhenVisible() {
     if (document.visibilityState === 'visible') refreshServiceDesk();
 }
 
+async function toggleExpand() {
+    if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+    }
+
+    await queueArea.value?.requestFullscreen();
+}
+
+function updateExpandedState() {
+    expanded.value = document.fullscreenElement === queueArea.value;
+}
+
 onMounted(() => {
     clockTimer = window.setInterval(() => { now.value = Date.now(); }, 30000);
     refreshServiceDesk();
     refreshTimer = window.setInterval(refreshServiceDesk, 3000);
     document.addEventListener('visibilitychange', refreshWhenVisible);
+    document.addEventListener('fullscreenchange', updateExpandedState);
 });
 
 onBeforeUnmount(() => {
     if (clockTimer) window.clearInterval(clockTimer);
     if (refreshTimer) window.clearInterval(refreshTimer);
     document.removeEventListener('visibilitychange', refreshWhenVisible);
+    document.removeEventListener('fullscreenchange', updateExpandedState);
 });
 </script>
 
 <template>
     <Head title="Atendimento do Salão" />
 
-    <v-container fluid class="pa-3 pa-md-5">
+    <v-container fluid class="pa-0 px-3 pt-3 pb-4 px-md-7">
+        <ScreenHeader title="Atendimento do Salão" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group">
+            <template #actions>
+                <div class="text-h6 font-weight-bold">{{ currentTime }}</div>
+                <v-chip color="primary" variant="flat">Evento: Almoço</v-chip>
+            </template>
+        </ScreenHeader>
+        <div ref="queueArea" class="bg-surface rounded-xl overflow-hidden">
         <v-card rounded="xl" color="surface" class="overflow-hidden">
-            <div class="d-flex flex-wrap align-center justify-space-between ga-4 px-4 px-md-6 py-2 border-b">
+            <div v-if="false" class="d-flex flex-wrap align-center justify-space-between ga-4 px-4 px-md-6 py-2 border-b">
                 <div class="d-flex align-center ga-3"><v-icon color="primary" icon="mdi-account-group" size="38" /><div><div class="text-h5 font-weight-bold">Mesas aguardando atendimento</div><div class="text-subtitle-1 text-medium-emphasis">Por ordem de acomodação</div></div></div>
                 <div class="d-flex align-center ga-4">
                     <div class="d-none d-md-block text-body-1 text-medium-emphasis"><v-icon icon="mdi-calendar-month-outline" class="mr-2" />{{ currentDate }}</div>
                     <div class="text-h4 font-weight-bold">{{ currentTime }}</div>
                     <v-chip color="primary" variant="flat" size="large">Evento: Almoço</v-chip>
                 </div>
+            </div>
+
+            <div class="d-flex justify-end px-4 pt-2">
+                <v-btn
+                    :icon="expanded ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                    variant="text"
+                    size="small"
+                    :aria-label="expanded ? 'Sair da tela cheia' : 'Expandir fila de atendimento'"
+                    @click="toggleExpand"
+                />
             </div>
 
             <div class="px-4 px-md-6 py-1">
@@ -239,6 +276,7 @@ onBeforeUnmount(() => {
                 </v-card>
             </div>
         </v-card>
+        </div>
     </v-container>
 
     <v-dialog v-model="priorityDialog" max-width="440">

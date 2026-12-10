@@ -15,12 +15,12 @@ const emit = defineEmits<{ 'toggle-sidebar': [] }>();
 </script>
 
 <template>
-    <v-app-bar flat border density="comfortable">
+    <v-app-bar flat border density="compact" height="52" color="surface">
         <v-btn icon="mdi-menu" variant="text" size="small" aria-label="Ocultar menu" @click="emit('toggle-sidebar')" />
-        <v-app-bar-title>
+        <div class="text-body-2 ml-2">
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
-        </v-app-bar-title>
+        </div>
     </v-app-bar>
 </template>

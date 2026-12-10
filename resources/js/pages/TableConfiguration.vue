@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { reactive, ref } from 'vue';
+import ScreenHeader from '@/components/ScreenHeader.vue';
+
+defineOptions({ layout: { breadcrumbs: [{ title: 'Mapa de Mesas', href: '/mapa-mesas' }] } });
 
 const props = defineProps<{
     table_states: Array<{
@@ -34,18 +37,14 @@ function saveCapacity(table: (typeof props.table_states)[number]) {
 <template>
     <Head title="Mapa de mesas" />
 
-    <v-container fluid class="pa-4">
-        <div class="d-flex align-center justify-space-between mb-5">
-            <div>
-                <div class="text-h5 font-weight-bold">Mapa de mesas</div>
-                <div class="text-body-2 text-medium-emphasis">
-                    Cadastre a quantidade de lugares de cada mesa.
-                </div>
-            </div>
-            <v-chip color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">
-                {{ table_states.length }} mesas
-            </v-chip>
-        </div>
+    <v-container fluid class="pa-0 px-3 pt-3 pb-4 px-md-7">
+        <ScreenHeader title="Mapa de mesas" subtitle="Cantinho Gestão · Configuração operacional" icon="mdi-table-chair">
+            <template #actions>
+                <v-chip color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">
+                    {{ table_states.length }} mesas
+                </v-chip>
+            </template>
+        </ScreenHeader>
 
         <v-row dense>
             <v-col

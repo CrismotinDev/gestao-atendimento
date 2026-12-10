@@ -6,6 +6,7 @@ import OrderQueue from '@/components/reception/OrderQueue.vue';
 import ReservationList from '@/components/reception/ReservationList.vue';
 import TableMap from '@/components/reception/TableMap.vue';
 import WaitingQueue from '@/components/reception/WaitingQueue.vue';
+import ScreenHeader from '@/components/ScreenHeader.vue';
 import type { ReceptionTable, Reservation } from '@/data/reception';
 
 defineOptions({
@@ -742,19 +743,14 @@ async function accommodate() {
 <template>
     <Head title="Central de Recepção" />
     <div class="reception-page">
-        <v-container fluid class="ma-0 pa-3">
-            <div class="d-flex justify-end mb-3">
-                <v-btn
-                    color="error"
-                    variant="tonal"
-                    prepend-icon="mdi-power"
-                    class="text-none"
-                    @click="openCloseEventDialog"
-                >
-                    Encerrar evento
-                </v-btn>
-            </div>
-
+        <v-container fluid class="ma-0 pa-0 px-3 pt-3 pb-4 px-md-7">
+            <ScreenHeader title="Central de Recepção" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group-outline">
+                <template #actions>
+                    <v-btn color="error" variant="tonal" prepend-icon="mdi-power" class="text-none" @click="openCloseEventDialog">
+                        Encerrar evento
+                    </v-btn>
+                </template>
+            </ScreenHeader>
             <header v-if="false" class="reception-header mb-4">
                 <div class="d-flex align-center ga-3">
                     <v-avatar color="primary" variant="tonal" size="42"

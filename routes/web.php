@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ReceptionController;
+use App\Http\Controllers\PurchaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -9,6 +10,17 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', [ReceptionController::class, 'dashboard'])->name('dashboard');
+    Route::get('compras', [PurchaseController::class, 'index'])->name('purchases.index');
+    Route::post('compras', [PurchaseController::class, 'store'])->name('purchases.store');
+    Route::put('compras/{purchaseList}', [PurchaseController::class, 'update'])->name('purchases.update');
+    Route::delete('compras/{purchaseList}', [PurchaseController::class, 'destroy'])->name('purchases.destroy');
+    Route::post('compras/{purchaseList}/concluir', [PurchaseController::class, 'complete'])->name('purchases.complete');
+    Route::post('compras/{purchaseList}/duplicar', [PurchaseController::class, 'duplicate'])->name('purchases.duplicate');
+    Route::get('compras/{purchaseList}/pdf', [PurchaseController::class, 'pdf'])->name('purchases.pdf');
+    Route::post('compras/{purchaseList}/itens', [PurchaseController::class, 'storeItem'])->name('purchases.items.store');
+    Route::post('compras/{purchaseList}/itens/todos', [PurchaseController::class, 'toggleAllItems'])->name('purchases.items.toggle-all');
+    Route::put('compras/{purchaseList}/itens/{purchaseListItem}', [PurchaseController::class, 'updateItem'])->name('purchases.items.update');
+    Route::delete('compras/{purchaseList}/itens/{purchaseListItem}', [PurchaseController::class, 'destroyItem'])->name('purchases.items.destroy');
     Route::get('recepcao', [ReceptionController::class, 'index'])->name('reception');
     Route::get('recepcao/dados', [ReceptionController::class, 'receptionData'])->name('reception.data');
     Route::get('mapa-mesas', [ReceptionController::class, 'tableConfiguration'])->name('tables.configuration');

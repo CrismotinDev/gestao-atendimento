@@ -63,3 +63,13 @@
 - O mapa de mesas volta a trabalhar somente com os estados Livre, Reservada e Ocupada.
 - As migrações históricas de limpeza são preservadas; uma nova migração normaliza os registros antigos e remove os campos específicos.
 - As telas são preparadas para atualização periódica das situações operacionais.
+
+## Etapa 02 — Módulo de Compras
+
+- Cadastro persistente de listas de compras e seus itens.
+- Controle de situação, quantidades decimais, unidades, categorias e preços opcionais.
+- Indicadores de itens pendentes, comprados, valores informados e produtos sem preço.
+- Marcação de produtos comprados com usuário e data do registro.
+- Edição, exclusão com confirmação, finalização e duplicação de listas.
+- Compartilhamento manual por WhatsApp usando link `wa.me`, sem API externa ou envio automático.
+- Sem integração com estoque, fornecedores, notas fiscais ou controle financeiro nesta etapa.

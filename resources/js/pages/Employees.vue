@@ -18,6 +18,8 @@ type Employee = {
     pix_key: string | null;
     notes: string | null;
     active: boolean;
+    has_login: boolean;
+    login_username: string | null;
 };
 
 const props = defineProps<{
@@ -31,6 +33,7 @@ const headers = [
     { title: 'Funcionário', key: 'full_name' },
     { title: 'Função principal', key: 'primary_role' },
     { title: 'Telefone', key: 'phone' },
+    { title: 'Acesso', key: 'login_username' },
     { title: 'Diária padrão', key: 'daily_rate', align: 'end' as const },
     { title: 'Situação', key: 'active' },
     { title: 'Ações', key: 'actions', sortable: false, align: 'end' as const },
@@ -54,6 +57,8 @@ const form = reactive({
     pix_key: '',
     notes: '',
     active: true,
+    login_username: '',
+    login_password: '',
 });
 
 const filteredEmployees = computed(() => {
@@ -74,7 +79,7 @@ function openNew() {
     editing.value = null;
     Object.assign(form, {
         full_name: '', phone: '', primary_role: '', additional_roles: [], daily_rate: null,
-        pix_key_type: '', pix_key: '', notes: '', active: true,
+        pix_key_type: '', pix_key: '', notes: '', active: true, login_username: '', login_password: '',
     });
     showDialog.value = true;
 }
@@ -91,6 +96,8 @@ function openEdit(item: Employee) {
         pix_key: item.pix_key ?? '',
         notes: item.notes ?? '',
         active: item.active,
+        login_username: item.login_username ?? '',
+        login_password: '',
     });
     showDialog.value = true;
 }
@@ -190,6 +197,10 @@ function toggleActive() {
                     <div v-if="item.additional_roles.length" class="text-caption text-medium-emphasis">{{ item.additional_roles.join(' · ') }}</div>
                 </template>
                 <template #item.phone="{ item }">{{ item.phone || '—' }}</template>
+                <template #item.login_username="{ item }">
+                    <v-chip v-if="item.has_login" size="small" color="success" variant="tonal" prepend-icon="mdi-shield-account-outline">{{ item.login_username }}</v-chip>
+                    <span v-else class="text-caption text-medium-emphasis">Sem acesso</span>
+                </template>
                 <template #item.daily_rate="{ item }"><span class="font-weight-medium">{{ money(item.daily_rate) }}</span></template>
                 <template #item.active="{ item }">
                     <v-chip :color="item.active ? 'success' : 'grey'" size="small" variant="tonal">{{ item.active ? 'Ativo' : 'Inativo' }}</v-chip>
@@ -227,6 +238,9 @@ function toggleActive() {
                     <v-col cols="12" md="6"><v-select v-model="form.pix_key_type" :items="pix_key_types" label="Tipo de chave Pix" clearable variant="outlined" density="compact" /></v-col>
                     <v-col cols="12" md="6"><v-text-field v-model="form.pix_key" label="Chave Pix" variant="outlined" density="compact" /></v-col>
                     <v-col cols="12" md="6"><v-switch v-model="form.active" color="success" label="Funcionário ativo" hide-details density="compact" class="mt-0" /></v-col>
+                    <v-col cols="12"><v-divider class="my-1" /><div class="text-subtitle-2 font-weight-medium mt-3">Acesso ao sistema <span class="text-caption text-medium-emphasis">(opcional)</span></div><div class="text-caption text-medium-emphasis mb-2">Crie um login para vincular este funcionário à tela de permissões.</div></v-col>
+                    <v-col cols="12" md="6"><v-text-field v-model="form.login_username" label="Login / nome de usuário" prepend-inner-icon="mdi-account-key-outline" variant="outlined" density="compact" autocomplete="username" /></v-col>
+                    <v-col cols="12" md="6"><v-text-field v-model="form.login_password" label="Senha" prepend-inner-icon="mdi-lock-outline" type="password" :placeholder="editing?.has_login ? 'Deixe vazio para manter a senha' : 'Mínimo de 6 caracteres'" variant="outlined" density="compact" autocomplete="new-password" /></v-col>
                     <v-col cols="12"><v-textarea v-model="form.notes" label="Observações" rows="2" variant="outlined" density="compact" /></v-col>
                 </v-row>
             </v-card-text>

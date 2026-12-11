@@ -35,11 +35,16 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
+                'permissions' => $user?->permissions()->pluck('permission')->values()->all() ?? [],
+                'permissionsConfigured' => (bool) ($user?->permissions_configured && ! $user?->is_system_admin),
+                'isSystemAdmin' => (bool) ($user?->is_system_admin ?? false),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

@@ -156,8 +156,12 @@ class ReceptionController extends Controller
         ]);
     }
 
-    public function serviceDesk(): Response
+    public function serviceDesk(Request $request): Response
     {
+        if ($request->boolean('tv') && ! $request->user()->hasPermission('tv.view')) {
+            return redirect()->route('access.home');
+        }
+
         $formatAttendance = static fn (FirstServiceQueue $attendance): array => [
             'id' => $attendance->id,
             'table' => $attendance->table_number,

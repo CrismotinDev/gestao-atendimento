@@ -105,3 +105,11 @@
 - Campos contratuais no cadastro de eventos, incluindo CPF do locatário, valor por pessoa, quantidade mínima, cardápio, pagamento, bebidas e taxas.
 - Geração de contrato em PDF a partir dos dados do evento, com identificação e assinatura do LOCADOR Cantinho da Costela.
 - Compartilhamento do contrato por arquivos no dispositivo quando suportado; fallback para abertura do WhatsApp com a mensagem e o link do contrato.
+## Etapa 06 — Permissões por usuário
+
+- Cadastro de permissões individuais em `/administracao/permissoes`.
+- Catálogo inicial por módulo: Monitoramento, Central de atendimento, Atendimento do salão, Mapa de mesas, Compras, Eventos, Despesas, Funcionários e administração de permissões.
+- Seleção de usuário, acesso total, seleção por grupo e gravação no PostgreSQL.
+- Menu lateral filtrado conforme as permissões liberadas.
+- Rotas de consulta e alteração protegidas por middleware no backend.
+- Usuários ainda sem configuração explícita mantêm o acesso legado completo para evitar bloqueio dos usuários existentes.

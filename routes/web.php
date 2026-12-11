@@ -5,23 +5,28 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\AccessHomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect()->route(auth()->check() ? 'reception' : 'login');
+    return redirect()->route(auth()->check() ? 'access.home' : 'login');
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', [ReceptionController::class, 'dashboard'])->name('dashboard');
-    Route::get('compras', [PurchaseController::class, 'index'])->name('purchases.index');
-    Route::get('financeiro/despesas', [ExpenseController::class, 'index'])->name('expenses.index');
-    Route::get('equipe/funcionarios', [EmployeeController::class, 'index'])->name('employees.index');
-    Route::post('equipe/funcionarios', [EmployeeController::class, 'store'])->name('employees.store');
-    Route::put('equipe/funcionarios/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
-    Route::get('eventos', [EventController::class, 'index'])->name('events.index');
+    Route::get('inicio', [AccessHomeController::class, 'index'])->name('access.home');
+    Route::get('dashboard', [ReceptionController::class, 'dashboard'])->middleware('permission:dashboard.view')->name('dashboard');
+    Route::get('compras', [PurchaseController::class, 'index'])->middleware('permission:purchases.view')->name('purchases.index');
+    Route::get('financeiro/despesas', [ExpenseController::class, 'index'])->middleware('permission:expenses.view')->name('expenses.index');
+    Route::get('equipe/funcionarios', [EmployeeController::class, 'index'])->middleware('permission:employees.view')->name('employees.index');
+    Route::post('equipe/funcionarios', [EmployeeController::class, 'store'])->middleware('permission:employees.view')->name('employees.store');
+    Route::put('equipe/funcionarios/{employee}', [EmployeeController::class, 'update'])->middleware('permission:employees.view')->name('employees.update');
+    Route::get('eventos', [EventController::class, 'index'])->middleware('permission:events.view')->name('events.index');
     Route::post('eventos', [EventController::class, 'store'])->name('events.store');
     Route::put('eventos/{event}', [EventController::class, 'update'])->name('events.update');
     Route::get('eventos/{event}/contrato', [EventController::class, 'contract'])->name('events.contract');
+    Route::get('administracao/permissoes', [PermissionController::class, 'index'])->middleware('permission:permissions.manage')->name('permissions.index');
+    Route::put('administracao/permissoes/{user}', [PermissionController::class, 'update'])->middleware('permission:permissions.manage')->name('permissions.update');
     Route::post('financeiro/despesas', [ExpenseController::class, 'store'])->name('expenses.store');
     Route::put('financeiro/despesas/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
     Route::post('financeiro/despesas/{expense}/pagar', [ExpenseController::class, 'markPaid'])->name('expenses.pay');
@@ -41,10 +46,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('compras/{purchaseList}/itens/todos', [PurchaseController::class, 'toggleAllItems'])->name('purchases.items.toggle-all');
     Route::put('compras/{purchaseList}/itens/{purchaseListItem}', [PurchaseController::class, 'updateItem'])->name('purchases.items.update');
     Route::delete('compras/{purchaseList}/itens/{purchaseListItem}', [PurchaseController::class, 'destroyItem'])->name('purchases.items.destroy');
-    Route::get('recepcao', [ReceptionController::class, 'index'])->name('reception');
+    Route::get('recepcao', [ReceptionController::class, 'index'])->middleware('permission:reception.view')->name('reception');
     Route::get('recepcao/dados', [ReceptionController::class, 'receptionData'])->name('reception.data');
-    Route::get('mapa-mesas', [ReceptionController::class, 'tableConfiguration'])->name('tables.configuration');
-    Route::get('atendimento-salao', [ReceptionController::class, 'serviceDesk'])->name('service-desk');
+    Route::get('mapa-mesas', [ReceptionController::class, 'tableConfiguration'])->middleware('permission:tables.view')->name('tables.configuration');
+    Route::get('atendimento-salao', [ReceptionController::class, 'serviceDesk'])->middleware('permission:service-desk.view')->name('service-desk');
     Route::get('atendimento-salao/dados', [ReceptionController::class, 'serviceDeskData'])->name('service-desk.data');
     Route::post('mesas/{diningTable}/liberar', [ReceptionController::class, 'releaseTable'])->name('tables.release');
     Route::post('evento/encerrar', [ReceptionController::class, 'closeEvent'])->name('event.close');

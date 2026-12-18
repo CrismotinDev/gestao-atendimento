@@ -21,6 +21,7 @@ const props = defineProps<{
         phone: string | null;
         people: number;
         table_id: number | null;
+        observations: string | null;
         status: Reservation['status'];
     }>;
     waiting_queue: Array<{
@@ -53,6 +54,7 @@ const eventDate = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
     month: 'long',
 }).format(new Date());
+const reservationsView = new URLSearchParams(window.location.search).get('view') === 'reservas';
 function normalizeReservations(
     reservationList: typeof props.reservations,
 ): Reservation[] {
@@ -62,6 +64,7 @@ function normalizeReservations(
         name: reservation.name,
         phone: reservation.phone ?? '',
         people: reservation.people,
+        observations: reservation.observations ?? '',
         tableId: reservation.table_id ?? undefined,
         status: reservation.status,
     }));
@@ -70,6 +73,7 @@ function normalizeReservations(
 const reservations = ref<Reservation[]>(normalizeReservations(props.reservations));
 const tableStatesRef = ref(props.table_states);
 const firstServiceQueueRef = ref(props.first_service_queue);
+const waitingQueueSource = ref(props.waiting_queue);
 function buildTables(reservationList: Reservation[]): ReceptionTable[] {
     const tableStates = new Map(
         tableStatesRef.value.map((table) => [table.table_number, table]),
@@ -89,11 +93,15 @@ function buildTables(reservationList: Reservation[]): ReceptionTable[] {
         return {
             id,
             capacity: storedTable?.capacity ?? 4,
-            status: arrived
-                ? 'aguardando-atendimento'
-                : reservation
-                  ? 'reservada'
-                  : storedTable?.status ?? 'livre',
+            status: storedTable?.status === 'ocupada'
+                ? 'ocupada'
+                : storedTable?.status === 'aguardando-atendimento'
+                  ? 'aguardando-atendimento'
+                  : arrived
+                    ? 'aguardando-atendimento'
+                    : reservation
+                      ? 'reservada'
+                      : storedTable?.status ?? 'livre',
             customer: reservation?.name,
             occupiedSince: arrived ? reservation?.time : undefined,
         };
@@ -121,6 +129,9 @@ watch(
 watch(() => props.first_service_queue, (value) => {
     firstServiceQueueRef.value = value;
 }, { deep: true });
+watch(() => props.waiting_queue, (value) => {
+    waitingQueueSource.value = value;
+}, { deep: true });
 const selectedTable = ref<ReceptionTable | null>(null);
 const arrivalReservation = ref<Reservation | null>(null);
 const selectedTableIds = ref<number[]>([]);
@@ -136,12 +147,15 @@ const reservationChoiceDialog = ref(false);
 const reservationChoiceTable = ref<ReceptionTable | null>(null);
 const removeReservationDialog = ref(false);
 const reservationToRemove = ref<Reservation | null>(null);
+const removeWaitingDialog = ref(false);
+const waitingGuestToRemove = ref<{ id: number; name: string } | null>(null);
 const reservationForm = useForm({
     name: '',
     phone: '',
     reservation_time: '',
     people: 2,
     table_id: null as number | null,
+    observations: '',
     arrive_now: false,
 });
 const reservationSaving = ref(false);
@@ -162,7 +176,7 @@ const canCloseEvent = computed(() =>
     ),
 );
 const waitingQueue = computed(() =>
-    props.waiting_queue.map((guest) => ({
+    waitingQueueSource.value.map((guest) => ({
         id: guest.id,
         name: guest.name,
         people: guest.people,
@@ -213,6 +227,8 @@ function refreshReceptionTables() {
     })
         .then((response) => response.ok ? response.json() : Promise.reject())
         .then((data) => {
+            reservations.value = normalizeReservations(data.reservations ?? props.reservations);
+            waitingQueueSource.value = data.waiting_queue ?? props.waiting_queue;
             tableStatesRef.value = data.table_states;
             firstServiceQueueRef.value = data.first_service_queue;
             tables.value = buildTables(reservations.value);
@@ -220,7 +236,7 @@ function refreshReceptionTables() {
         .catch(() => undefined)
         .finally(() => {
             receptionRefreshInFlight = false;
-            if (receptionPageActive) receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 10000);
+            if (receptionPageActive) receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 3000);
         });
 }
 
@@ -254,7 +270,7 @@ async function receptionRequest<T>(url: string, method = 'POST', body?: unknown)
 
 onMounted(() => {
     receptionPageActive = true;
-    receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 10000);
+    receptionRefreshTimer = window.setTimeout(refreshReceptionTables, 3000);
 });
 onBeforeUnmount(() => {
     receptionPageActive = false;
@@ -385,6 +401,24 @@ function accommodateWaitingGuest(guest: { id: number; name: string; people: numb
     changingArrivalTable.value = true;
 }
 
+function removeWaitingGuest(guest: { id: number; name: string }) {
+    waitingGuestToRemove.value = guest;
+    removeWaitingDialog.value = true;
+}
+
+async function confirmRemoveWaitingGuest() {
+    if (!waitingGuestToRemove.value) return;
+
+    try {
+        await receptionRequest(`/fila-espera/${waitingGuestToRemove.value.id}`, 'DELETE');
+        waitingQueueSource.value = waitingQueueSource.value.filter((item) => item.id !== waitingGuestToRemove.value?.id);
+        removeWaitingDialog.value = false;
+        waitingGuestToRemove.value = null;
+    } catch {
+        return;
+    }
+}
+
 function selectTable(table: ReceptionTable) {
     if (table.status === 'livre') {
         reservationChoiceTable.value = table;
@@ -466,7 +500,7 @@ async function releaseSelectedTable() {
 }
 
 function openTransferDialog() {
-    if (!selectedTable.value || !['ocupada', 'aguardando-atendimento'].includes(selectedTable.value.status)) return;
+    if (!selectedTable.value || !['reservada', 'ocupada', 'aguardando-atendimento'].includes(selectedTable.value.status)) return;
 
     transferTargetTable.value = null;
     transferDialog.value = true;
@@ -476,6 +510,7 @@ async function transferSelectedTable() {
     if (!selectedTable.value || !transferTargetTable.value) return;
 
     const sourceId = selectedTable.value.id;
+    const sourceStatus = selectedTable.value.status;
     const targetId = transferTargetTable.value;
 
     try {
@@ -489,7 +524,9 @@ async function transferSelectedTable() {
         const source = tables.value.find((table) => table.id === sourceId);
         const target = tables.value.find((table) => table.id === targetId);
         if (source) source.status = 'livre';
-        if (target) target.status = selectedTableQueue.value ? 'aguardando-atendimento' : 'ocupada';
+        if (target) target.status = sourceStatus === 'reservada'
+            ? 'reservada'
+            : (selectedTableQueue.value ? 'aguardando-atendimento' : 'ocupada');
         transferDialog.value = false;
         selectedTable.value = null;
         transferTargetTable.value = null;
@@ -548,6 +585,7 @@ function editReservation(reservation: Reservation) {
     reservationForm.reservation_time = reservation.time;
     reservationForm.people = reservation.people;
     reservationForm.table_id = reservation.tableId ?? null;
+    reservationForm.observations = reservation.observations ?? '';
     reservationForm.clearErrors();
     reservationDialog.value = true;
 }
@@ -637,6 +675,8 @@ const indicators = computed(() => [
         ),
         icon: 'mdi-table-chair',
         color: 'success',
+        filter: 'Livres',
+        active: tableFilter.value === 'Livres',
     },
     {
         label: 'Na fila de espera',
@@ -652,6 +692,21 @@ const indicators = computed(() => [
         href: '/atendimento-salao',
     },
 ]);
+
+const pendingReservations = computed(() => reservations.value.filter((item) => item.status !== 'Chegou'));
+
+const reservationIndicators = computed(() => [
+    { label: 'Reservas do dia', value: String(pendingReservations.value.length), icon: 'mdi-calendar-clock-outline', color: 'info' },
+    { label: 'Pessoas previstas', value: String(pendingReservations.value.reduce((total, item) => total + item.people, 0)), icon: 'mdi-account-multiple-outline', color: '#b8c3d2' },
+    { label: 'Chegadas confirmadas', value: String(reservations.value.filter((item) => item.status === 'Chegou').length), icon: 'mdi-check-circle-outline', color: 'success' },
+    { label: 'Na fila de espera', value: String(waitingQueue.value.length), icon: 'mdi-clock-outline', color: 'warning' },
+]);
+
+const availableTablesCount = computed(() => tables.value.filter((table) => table.status === 'livre').length);
+
+function selectIndicator(filter?: string) {
+    if (filter) tableFilter.value = tableFilter.value === filter ? 'Todas' : filter;
+}
 
 const availableTables = computed(() =>
     tables.value.filter(
@@ -741,16 +796,26 @@ async function accommodate() {
 </script>
 
 <template>
-    <Head title="Central de Recepção" />
+    <Head :title="reservationsView ? 'Reservas e fila' : 'Central de Recepção'" />
     <div class="reception-page">
-        <v-container fluid class="ma-0 pa-0 px-3 pt-3 pb-4 px-md-7">
-            <ScreenHeader title="Central de Recepção" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group-outline">
+        <v-container fluid class="ma-0 app-page-container" :class="{ 'reservations-view': reservationsView }">
+            <ScreenHeader :title="reservationsView ? 'Reservas e fila de espera' : 'Central de Recepção'" :subtitle="reservationsView ? eventDate : 'Cantinho Gestão · Visão operacional'" icon="mdi-account-group-outline">
                 <template #actions>
                     <v-btn color="error" variant="tonal" prepend-icon="mdi-power" class="text-none" @click="openCloseEventDialog">
                         Encerrar evento
                     </v-btn>
                 </template>
             </ScreenHeader>
+            <div v-if="false" class="reservations-dashboard-header">
+                <div class="d-flex align-center ga-3">
+                    <v-avatar color="warning" rounded="lg" size="42"><v-icon icon="mdi-account-multiple-outline" size="22" /></v-avatar>
+                    <div>
+                        <div class="text-h6 font-weight-bold">Reservas e fila de espera</div>
+                        <div class="text-caption text-medium-emphasis text-capitalize">{{ eventDate }}</div>
+                    </div>
+                </div>
+                <v-chip color="success" size="small" variant="tonal">Evento ativo</v-chip>
+            </div>
             <header v-if="false" class="reception-header mb-4">
                 <div class="d-flex align-center ga-3">
                     <v-avatar color="primary" variant="tonal" size="42"
@@ -786,9 +851,56 @@ async function accommodate() {
                 </div>
             </header>
 
-            <ReceptionIndicators :indicators="indicators" />
+            <ReceptionIndicators v-if="!reservationsView" :indicators="indicators" @select="selectIndicator" />
+            <ReceptionIndicators v-if="reservationsView" class="reservations-dashboard-indicators" :indicators="reservationIndicators" :show-selection="false" />
 
-            <v-row dense class="mt-3" align="stretch">
+            <v-row v-if="!reservationsView" dense class="mt-3">
+                <v-col cols="12">
+                    <TableMap
+                        :tables="tables"
+                        :filter="tableFilter"
+                        :search="tableSearch"
+                        @update:filter="tableFilter = $event"
+                        @update:search="tableSearch = $event"
+                        @select="selectTable"
+                    />
+                </v-col>
+            </v-row>
+
+            <v-row v-if="reservationsView" dense class="mt-3" align="stretch">
+                <v-col cols="12" md="6">
+                    <ReservationList
+                        :reservations="filteredReservations"
+                        :search="search"
+                        :status="reservationStatus"
+                        @new="startNewReservation"
+                        @queue="startWaitingGuest"
+                        @update:search="search = $event"
+                        @update:status="reservationStatus = $event"
+                        @arrive="confirmArrival"
+                        @edit="editReservation"
+                        @remove="removeReservation"
+                    />
+                </v-col>
+                <v-col cols="12" md="6">
+                    <div class="d-flex flex-column ga-4">
+                        <WaitingQueue
+                            :queue="waitingQueue"
+                            :available-tables="availableTablesCount"
+                            @add="startWaitingGuest"
+                            @accommodate="accommodateWaitingGuest"
+                            @remove="removeWaitingGuest"
+                            @view-tables="router.visit('/recepcao')"
+                        />
+                        <OrderQueue
+                            v-if="firstServiceQueue.length"
+                            :orders="firstServiceQueue"
+                        />
+                    </div>
+                </v-col>
+            </v-row>
+
+            <v-row v-if="false" dense class="mt-3" align="stretch">
                 <v-col cols="12" md="4">
                     <div class="d-flex flex-column ga-4">
                         <ReservationList
@@ -808,6 +920,7 @@ async function accommodate() {
                             :queue="waitingQueue"
                             @add="startWaitingGuest"
                             @accommodate="accommodateWaitingGuest"
+                            @remove="removeWaitingGuest"
                         />
                         <WaitingQueue
                             v-if="false"
@@ -896,96 +1009,152 @@ async function accommodate() {
         </v-card>
     </v-dialog>
 
-    <v-dialog v-model="waitingDialog" max-width="520">
-        <v-card class="pa-2">
-            <v-card-title>Adicionar à fila</v-card-title>
-            <v-card-text>
+    <v-dialog v-model="waitingDialog" max-width="680">
+        <v-card class="table-detail-modal queue-modal overflow-hidden" rounded="xl">
+            <v-card-title class="d-flex align-center ga-3 px-5 pt-5">
+                <v-avatar color="warning" variant="tonal" rounded="lg" size="44"><v-icon icon="mdi-account-group-outline" /></v-avatar>
+                <div class="flex-grow-1"><div class="text-subtitle-1 font-weight-bold">Adicionar à fila</div><div class="text-caption text-medium-emphasis">Registrar cliente aguardando mesa</div></div>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="waitingDialog = false" />
+            </v-card-title>
+            <v-card-text class="px-5 pb-4">
+                <v-divider class="mb-4" />
                 <v-text-field
                     v-model="waitingForm.name"
-                    label="Nome do cliente"
+                    label="Nome do cliente *"
+                    placeholder="Informe o nome do cliente"
+                    density="compact"
                     variant="outlined"
                     :error-messages="waitingForm.errors.name"
                 />
                 <v-text-field
-                    v-model="waitingForm.phone"
+                    v-show="false"
+                    v-model="waitingForm.name"
                     label="Telefone (opcional)"
                     variant="outlined"
-                    :error-messages="waitingForm.errors.phone"
+                    :error-messages="waitingForm.errors.name"
                 />
                 <v-text-field
                     v-model.number="waitingForm.people"
-                    label="Pessoas"
+                    label="Quantidade de pessoas"
                     type="number"
                     min="1"
+                    density="compact"
                     variant="outlined"
                     :error-messages="waitingForm.errors.people"
                 />
+                <div class="queue-modal-hint d-flex align-center ga-2 rounded-lg pa-3 mt-2"><v-icon icon="mdi-clock-outline" color="warning" size="16" /> O horário de chegada será registrado automaticamente.</div>
             </v-card-text>
-            <v-card-actions>
+            <v-card-actions class="table-detail-actions px-5 pb-5 pt-3">
                 <v-spacer />
-                <v-btn variant="text" @click="waitingDialog = false">Cancelar</v-btn>
-                <v-btn color="primary" :loading="waitingForm.processing" @click="submitWaitingGuest">
+                <v-btn variant="text" size="small" @click="waitingDialog = false">Cancelar</v-btn>
+                <v-btn color="warning" size="small" :loading="waitingForm.processing" @click="submitWaitingGuest">
                     Adicionar à fila
                 </v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>
 
-    <v-dialog v-model="reservationChoiceDialog" max-width="520">
-        <v-card rounded="xl">
-            <v-card-title class="px-5 pt-5">Mesa {{ String(reservationChoiceTable?.id ?? '').padStart(2, '0') }}</v-card-title>
-            <v-card-text class="px-5">
-                <div class="text-body-1 font-weight-medium mb-1">Como deseja registrar esta mesa?</div>
-                <div class="text-body-2 text-medium-emphasis">
-                    Escolha se o cliente está apenas reservando ou se já chegou e deve entrar no atendimento.
-                </div>
+    <v-dialog v-model="removeWaitingDialog" max-width="420">
+        <v-card class="table-detail-modal queue-remove-modal" rounded="lg">
+            <v-card-title class="d-flex align-center ga-3 px-4 pt-4">
+                <v-avatar color="error" variant="tonal" rounded="lg" size="38">
+                    <v-icon icon="mdi-account-remove-outline" size="20" />
+                </v-avatar>
+                <div class="text-subtitle-1 font-weight-bold">Remover da fila?</div>
+                <v-spacer />
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="removeWaitingDialog = false" />
+            </v-card-title>
+            <v-card-text class="px-4 py-3">
+                Deseja remover <strong>{{ waitingGuestToRemove?.name || 'este cliente' }}</strong> da fila de espera?
             </v-card-text>
-            <v-card-actions class="d-flex flex-column align-stretch ga-2 px-5 pb-5">
-                <v-btn color="info" variant="tonal" prepend-icon="mdi-calendar-clock-outline" @click="chooseReservationMode(false)">
-                    Somente reservar
-                </v-btn>
-                <v-btn color="primary" variant="flat" prepend-icon="mdi-account-check-outline" @click="chooseReservationMode(true)">
-                    Cliente chegou — pedir atendimento
-                </v-btn>
-                <v-btn variant="text" @click="reservationChoiceDialog = false">Cancelar</v-btn>
+            <v-card-actions class="px-4 pb-4 pt-2">
+                <v-spacer />
+                <v-btn variant="text" size="small" @click="removeWaitingDialog = false">Cancelar</v-btn>
+                <v-btn color="error" variant="flat" size="small" @click="confirmRemoveWaitingGuest">Remover</v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>
 
-    <v-dialog v-model="reservationDialog" max-width="700">
-        <v-card class="pa-2">
-            <v-card-title>{{ editingReservation ? 'Editar reserva' : reservationForm.arrive_now ? 'Cliente chegou' : 'Nova reserva' }}</v-card-title>
-            <v-card-text>
-                <v-alert v-if="reservationForm.arrive_now" type="info" variant="tonal" rounded="lg" class="mb-4">
+    <v-dialog v-model="reservationChoiceDialog" max-width="520">
+        <v-card rounded="xl">
+            <v-card-title class="d-flex align-center justify-space-between px-5 pt-5">
+                <span>Mesa {{ String(reservationChoiceTable?.id ?? '').padStart(2, '0') }}</span>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="reservationChoiceDialog = false" />
+            </v-card-title>
+            <v-card-text class="px-5">
+                <div class="text-body-1 font-weight-medium mb-1">Como deseja registrar esta mesa?</div>
+
+            </v-card-text>
+            <v-card-actions class="reservation-choice-actions d-flex align-center ga-2 px-5 pb-5">
+                <div class="reservation-choice-buttons d-flex align-center ga-2 w-100">
+                <v-btn class="flex-grow-1 reserve-button" color="info" variant="tonal" prepend-icon="mdi-calendar-clock-outline" @click="chooseReservationMode(false)">
+                    Reservar
+                </v-btn>
+                <v-btn class="flex-grow-1 client-arrived-button" color="info" variant="flat" prepend-icon="mdi-account-check-outline" @click="chooseReservationMode(true)">
+                    Cliente chegou — pedir atendimento
+                </v-btn>
+                </div>
+            </v-card-actions>
+        </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="reservationDialog" max-width="640">
+        <v-card rounded="lg" class="table-detail-modal reservation-form-modal overflow-hidden">
+            <v-card-title class="d-flex align-center ga-3 px-4 pt-4">
+                <v-avatar color="info" variant="tonal" rounded="lg" size="38"><v-icon icon="mdi-calendar-plus-outline" size="20" /></v-avatar>
+                <div class="flex-grow-1"><div class="reservation-form-title">{{ editingReservation ? 'Editar reserva' : 'Nova reserva' }}</div><div class="reservation-form-date">{{ eventDate }}</div></div>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="closeReservationDialog" />
+            </v-card-title>
+            <v-card-text class="px-4 pb-3">
+                <v-divider class="my-3" />
+                <v-alert v-if="reservationForm.arrive_now" type="info" variant="tonal" density="compact" rounded="lg" class="mb-3">
                     Ao salvar, a mesa será marcada como aguardando atendimento e entrará na fila do salão.
                 </v-alert>
-                <v-text-field
-                    v-model="reservationForm.name"
-                    label="Nome do cliente"
-                    variant="outlined"
-                    :error-messages="reservationForm.errors.name"
-                />
-                <v-text-field
-                    v-model="reservationForm.phone"
-                    label="Telefone (opcional)"
-                    variant="outlined"
-                    :error-messages="reservationForm.errors.phone"
-                />
-                <div class="d-flex ga-4">
+                <v-row dense class="reservation-client-fields">
+                    <v-col cols="12" md="7">
+                        <v-text-field
+                            v-model="reservationForm.name"
+                            label="Nome do cliente"
+                            variant="outlined"
+                            density="compact"
+                            placeholder="Nome completo"
+                            hide-details="auto"
+                            :error-messages="reservationForm.errors.name"
+                        />
+                    </v-col>
+                    <v-col cols="12" md="5">
+                        <v-text-field
+                            v-model="reservationForm.phone"
+                            label="Telefone"
+                            placeholder="(41) 99999-9999"
+                            variant="outlined"
+                            density="compact"
+                            hide-details="auto"
+                            :error-messages="reservationForm.errors.phone"
+                        />
+                    </v-col>
+                </v-row>
+                <div class="reservation-form-fields">
                     <v-select
+                        class="reservation-field-table"
                         v-model="reservationForm.table_id"
                         label="Mesa"
                         :items="freeTableOptions"
                         variant="outlined"
+                        density="compact"
+                        hide-details="auto"
                         :clearable="!reservationTableLocked"
                         :disabled="reservationTableLocked"
                     />
                     <v-text-field
+                        class="reservation-field-time"
                         v-model="reservationForm.reservation_time"
                         label="Horário"
                         type="time"
                         prepend-inner-icon="mdi-clock-outline"
                         variant="outlined"
+                        density="compact"
+                        hide-details="auto"
                         :error-messages="reservationForm.errors.reservation_time"
                     />
                     <!-- <v-menu
@@ -1018,27 +1187,44 @@ async function accommodate() {
                         label="Horário"
                         type="time"
                         variant="outlined"
+                        density="compact"
+                        hide-details="auto"
                         :error-messages="
                             reservationForm.errors.reservation_time
                         "
                     /> -->
                     <v-text-field
+                        class="reservation-field-people"
                         v-model.number="reservationForm.people"
                         label="Pessoas"
                         type="number"
                         min="1"
                         variant="outlined"
+                        density="compact"
+                        hide-details="auto"
                         :error-messages="reservationForm.errors.people"
                     />
                 </div>
+                <v-text-field
+                    v-model="reservationForm.observations"
+                    label="Observações (opcional)"
+                    placeholder="Aniversário, cadeirinha infantil, preferências..."
+                    variant="outlined"
+                    density="compact"
+                    maxlength="500"
+                    hide-details="auto"
+                    class="mt-3"
+                />
             </v-card-text>
-            <v-card-actions>
+            <v-card-actions class="px-4 pb-4 pt-2">
                 <v-spacer />
-                <v-btn variant="text" @click="closeReservationDialog"
+                <v-btn variant="text" size="small" @click="closeReservationDialog"
                     >Cancelar</v-btn
                 >
                 <v-btn
-                    color="primary"
+                    color="success"
+                    variant="flat"
+                    size="small"
                     :loading="reservationSaving"
                     :disabled="reservationSaving"
                     @click="submitReservation"
@@ -1072,25 +1258,59 @@ async function accommodate() {
 
     <v-dialog
         :model-value="Boolean(arrivalReservation)"
-        max-width="560"
+        max-width="620"
         @update:model-value="(open) => !open && cancelArrival()"
     >
-        <v-card v-if="arrivalReservation" rounded="xl" class="pa-2">
-            <v-card-title class="text-h6 font-weight-bold px-4 pt-4">Confirmar chegada</v-card-title>
-            <v-card-text
-                ><p class="text-body-2 text-medium-emphasis mb-4">
+        <v-card v-if="arrivalReservation" rounded="xl" class="table-detail-modal arrival-confirm-modal overflow-hidden">
+            <v-card-title class="arrival-confirm-heading d-flex align-center ga-3 px-5 pt-5">
+                <v-avatar color="success" variant="tonal" rounded="lg" size="44"><v-icon icon="mdi-account-check-outline" /></v-avatar>
+                <div class="flex-grow-1">
+                    <div class="text-subtitle-1 font-weight-bold">Confirmar chegada</div>
+                    <div class="text-caption text-medium-emphasis">Recepcionar cliente da reserva</div>
+                </div>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="cancelArrival" />
+            </v-card-title>
+            <v-card-text class="arrival-confirm-content pa-4">
+                <v-divider class="mb-4" />
+                <div class="d-flex align-center ga-3 mb-3">
+                    <v-avatar color="info" variant="tonal" size="42"><v-icon icon="mdi-account-outline" /></v-avatar>
+                    <div>
+                        <div class="text-body-1 font-weight-bold">{{ arrivalReservation.name }}</div>
+                        <div class="text-caption text-medium-emphasis">{{ arrivalReservation.people }} pessoas · {{ arrivalReservation.time }}</div>
+                    </div>
+                </div>
+                <div v-if="arrivalReservation.tableId && !changingArrivalTable" class="arrival-destination-card rounded-lg pa-3">
+                    <div class="text-caption text-medium-emphasis mb-2">Mesa de destino</div>
+                    <div class="d-flex align-center ga-3">
+                        <v-avatar color="info" variant="tonal" rounded="lg" size="54"><span class="d-flex flex-column align-center"><span class="text-caption">MESA</span><strong class="text-h6">{{ String(arrivalReservation.tableId).padStart(2, '0') }}</strong></span></v-avatar>
+                        <div class="flex-grow-1"><div class="text-body-2 font-weight-bold">Mesa reservada</div><div class="text-caption text-medium-emphasis">Capacidade para {{ tables.find((table) => table.id === arrivalReservation?.tableId)?.capacity ?? arrivalReservation.people }} pessoas</div><v-chip size="x-small" color="success" variant="tonal" class="mt-1">Capacidade adequada</v-chip></div>
+                        <v-btn variant="outlined" size="small" color="info" class="text-none" prepend-icon="mdi-swap-horizontal" @click="changeArrivalTable">Alterar mesa</v-btn>
+                    </div>
+                </div>
+                <div v-else class="arrival-destination-card rounded-lg pa-3">
+                    <div class="text-caption text-medium-emphasis mb-2">Mesa de destino</div>
+                    <v-select v-model="selectedArrivalTableId" :items="alternativeTableOptions" label="Escolha uma mesa" prepend-inner-icon="mdi-table-chair" variant="outlined" density="comfortable" clearable hide-details />
+                </div>
+                <div v-if="availableTables.length === 0" class="text-body-2 text-error mt-3">Não há mesas livres com capacidade suficiente.</div>
+                <div class="d-flex align-center ga-2 text-caption text-medium-emphasis mt-4"><v-icon icon="mdi-bell-outline" color="warning" size="16" /> Após a confirmação, a mesa será encaminhada para atendimento do garçom.</div>
+            </v-card-text>
+            <v-card-actions class="table-detail-actions arrival-confirm-actions px-5 pb-5 pt-3">
+                <v-spacer /><v-btn variant="text" @click="cancelArrival">Cancelar</v-btn><v-btn color="success" variant="flat" :disabled="selectedTableIds.length === 0" @click="accommodate">Confirmar chegada</v-btn>
+            </v-card-actions>
+            <v-card-text v-if="arrivalReservation" style="display: none"
+                ><p class="text-body-1 text-medium-emphasis mb-4">
                     {{ arrivalReservation.name }} ·
-                    {{ arrivalReservation.people }} pessoas
+                    {{ arrivalReservation?.people }} pessoas
                 </p>
                 <div v-if="false" class="text-subtitle-2 mb-2">
                     Selecione uma mesa compatível
                 </div>
-                <div v-if="arrivalReservation.tableId && !changingArrivalTable" class="d-flex align-center justify-space-between ga-3 rounded-lg bg-surface-variant pa-3">
+                <div v-if="arrivalReservation?.tableId && !changingArrivalTable" class="table-detail-reservation d-flex align-center justify-space-between ga-3 rounded-lg pa-3">
                     <div class="d-flex flex-column">
-                        <strong class="text-body-1">Mesa {{ arrivalReservation.tableId }}</strong>
+                        <strong class="text-body-1">Mesa {{ arrivalReservation?.tableId }}</strong>
                         <span class="text-caption text-medium-emphasis">Reservada para esta pessoa</span>
                     </div>
-                    <v-btn variant="tonal" size="small" color="primary" class="text-none" @click="changeArrivalTable">Mudar de mesa</v-btn>
+                    <v-btn variant="tonal" size="small" color="warning" class="text-none" @click="changeArrivalTable">Mudar de mesa</v-btn>
                 </div>
                 <div v-else class="text-subtitle-2 mb-2">
                     {{ arrivalReservation.tableId ? 'Escolha outra mesa compatível' : 'Selecione uma mesa compatível' }}
@@ -1114,13 +1334,13 @@ async function accommodate() {
                     Não há mesas livres com capacidade suficiente.
                 </p></v-card-text
             >
-            <v-card-actions
+            <v-card-actions v-if="false" class="table-detail-actions px-5 pb-5 pt-3"
                 ><v-spacer /><v-btn
                     variant="text"
                     @click="cancelArrival"
                     >Cancelar</v-btn
                 ><v-btn
-                    color="primary"
+                    color="success"
                     :disabled="selectedTableIds.length === 0"
                     @click="accommodate"
                     >Confirmar acomodação</v-btn
@@ -1131,14 +1351,64 @@ async function accommodate() {
 
     <v-dialog
         :model-value="Boolean(selectedTable)"
-        max-width="500"
+        max-width="720"
         @update:model-value="(open) => !open && (selectedTable = null)"
     >
-        <v-card v-if="selectedTable" class="overflow-hidden bg-surface text-on-surface" rounded="xl">
+        <v-card v-if="selectedTable" class="table-detail-modal overflow-hidden bg-surface text-on-surface" rounded="xl">
             <v-card-text class="pa-4">
+                <div class="d-flex align-center ga-3">
+                    <v-avatar color="info" variant="tonal" rounded="lg" size="60">
+                        <span class="d-flex flex-column align-center">
+                            <span class="text-caption">MESA</span>
+                            <strong class="text-h6">{{ String(selectedTable.id).padStart(2, '0') }}</strong>
+                        </span>
+                    </v-avatar>
+                    <div class="flex-grow-1 min-width-0">
+                        <div class="d-flex align-center justify-space-between ga-2">
+                            <div class="text-subtitle-1 font-weight-bold">Detalhes da mesa</div>
+                            <v-btn icon="mdi-close" variant="text" size="small" aria-label="Fechar" @click="selectedTable = null" />
+                        </div>
+                        <div class="d-flex align-center ga-2 text-body-2 mt-1">
+                            <v-chip size="x-small" color="info" variant="tonal">{{ tableStatusLabel(selectedTable.status) }}</v-chip>
+                            <span class="text-medium-emphasis">· {{ selectedTable.capacity }} lugares</span>
+                        </div>
+                    </div>
+                </div>
+                <v-divider class="my-3" />
+                <div class="table-detail-reservation rounded-lg bg-surface-variant pa-3">
+                    <div class="d-flex align-center justify-space-between ga-2">
+                        <span class="text-caption text-info">Reserva do cliente</span>
+                        <v-chip v-if="selectedTable.status === 'reservada'" class="table-detail-waiting" size="x-small" color="warning" variant="tonal" prepend-icon="mdi-clock-outline">Aguardando chegada</v-chip>
+                    </div>
+                    <div class="text-body-1 font-weight-bold mt-3">{{ selectedTable.customer || 'Cliente nao identificado' }}</div>
+                    <div class="d-flex align-center ga-8 mt-3">
+                        <div class="d-flex align-center ga-2">
+                            <v-avatar color="info" variant="tonal" size="34"><v-icon icon="mdi-account-group-outline" size="18" /></v-avatar>
+                            <div><div class="text-caption text-medium-emphasis">Quantidade</div><strong>{{ selectedTableReservation?.people || selectedTableQueue?.people || selectedTable.capacity }} pessoas</strong></div>
+                        </div>
+                        <div v-if="selectedTableReservation?.time || selectedTableQueue?.seated || selectedTable.occupiedSince" class="d-flex align-center ga-2">
+                            <v-avatar color="info" variant="tonal" size="34"><v-icon icon="mdi-clock-outline" size="18" /></v-avatar>
+                            <div><div class="text-caption text-medium-emphasis">Horario da reserva</div><strong>{{ selectedTableReservation?.time || selectedTableQueue?.seated || selectedTable.occupiedSince }}</strong></div>
+                        </div>
+                    </div>
+                    <v-divider class="my-3" />
+                    <div class="d-flex align-center justify-space-between text-body-2">
+                        <span class="text-medium-emphasis">Capacidade da mesa</span>
+                        <strong class="text-info">{{ selectedTableReservation?.people || selectedTableQueue?.people || selectedTable.capacity }} de {{ selectedTable.capacity }} lugares</strong>
+                    </div>
+                    <v-progress-linear class="mt-2" color="info" rounded :model-value="Math.min(100, ((selectedTableReservation?.people || selectedTableQueue?.people || selectedTable.capacity) / selectedTable.capacity) * 100)" height="6" />
+                </div>
+                <div class="table-detail-actions d-flex align-center ga-2 mt-3">
+                    <v-btn class="flex-grow-1" variant="text" prepend-icon="mdi-swap-horizontal" :disabled="!['reservada', 'ocupada', 'aguardando-atendimento'].includes(selectedTable.status)" @click="openTransferDialog">Transferir mesa</v-btn>
+                    <v-btn v-if="selectedTable.status === 'reservada' && selectedTableReservation" class="flex-grow-1" color="success" variant="flat" prepend-icon="mdi-check-circle-outline" @click="confirmArrivalFromTable">Confirmar chegada</v-btn>
+                    <v-btn v-else-if="['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)" class="flex-grow-1" color="success" variant="flat" prepend-icon="mdi-table-chair" @click="releaseSelectedTable">Liberar mesa</v-btn>
+                </div>
+            </v-card-text>
+            <!-- Legacy modal markup retained for reference. -->
+            <!-- <v-card-text v-if="false" class="pa-4">
                 <div class="d-flex align-start ga-3">
                     <v-avatar
-                        :color="selectedTable.status === 'reservada' ? 'primary' : selectedTable.status === 'aguardando-atendimento' ? 'warning' : 'error'"
+                        color="info"
                         variant="tonal"
                         rounded="lg"
                         size="54"
@@ -1155,7 +1425,7 @@ async function accommodate() {
                             <v-btn icon="mdi-close" variant="text" size="x-small" aria-label="Fechar" @click="selectedTable = null" />
                         </div>
                         <div class="d-flex align-center ga-2 text-body-2 mt-1">
-                            <span class="d-flex align-center ga-1 text-error">
+                            <span class="d-flex align-center ga-1 text-info">
                             <v-icon icon="mdi-circle" size="8" />
                             {{ tableStatusLabel(selectedTable.status) }}
                             </span>
@@ -1207,7 +1477,7 @@ async function accommodate() {
                 <v-btn
                     v-if="selectedTable.status === 'reservada' && selectedTableReservation"
                     class="flex-grow-1"
-                    color="primary"
+                    color="info"
                     variant="flat"
                     prepend-icon="mdi-check-circle-outline"
                     @click="confirmArrivalFromTable"
@@ -1217,7 +1487,7 @@ async function accommodate() {
                 <v-btn
                 v-else-if="['ocupada', 'aguardando-atendimento'].includes(selectedTable.status)"
                     class="flex-grow-1"
-                    color="primary"
+                    color="info"
                     variant="flat"
                     @click="releaseSelectedTable"
                 >

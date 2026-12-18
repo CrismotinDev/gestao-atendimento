@@ -59,6 +59,7 @@ const deleteTarget = ref<Expense | null>(null);
 const saving = ref(false);
 const categoryEditing = ref<Category | null>(null);
 const selectedEmployeeIds = ref<number[]>([]);
+const dailySearch = ref('');
 const expenseForm = reactive({
     description: "",
     category_id: null as number | null,
@@ -76,6 +77,14 @@ const categoryForm = reactive({ name: "" });
 const selectedEmployees = computed(() => props.active_employees.filter((employee) => selectedEmployeeIds.value.includes(employee.id)));
 const dailyTotal = computed(() => selectedEmployees.value.reduce((total, employee) => total + Number(employee.daily_rate ?? 0), 0));
 const employeesWithoutRate = computed(() => selectedEmployees.value.filter((employee) => employee.daily_rate === null).length);
+const filteredDailyEmployees = computed(() => {
+    const query = dailySearch.value.trim().toLocaleLowerCase();
+    if (!query) return props.active_employees;
+
+    return props.active_employees.filter((employee) =>
+        `${employee.full_name} ${employee.primary_role}`.toLocaleLowerCase().includes(query),
+    );
+});
 const employeeCategory = computed(() => props.categories.find((category) => category.name === "Funcionários"));
 watch(() => expenseForm.expense_type, (type, previousType) => {
     if (editing.value) return;
@@ -207,6 +216,7 @@ function openNew() {
 }
 function openDailyExpense() {
     selectedEmployeeIds.value = [];
+    dailySearch.value = '';
     showDailyDialog.value = true;
 }
 function selectAllEmployees() {
@@ -361,7 +371,7 @@ function removeCategory(category: Category) {
             VDataTable: { hover: true, density: 'comfortable' },
         }"
     >
-        <v-container fluid class="pa-0 px-3 pt-3 pb-4 px-md-7">
+        <v-container fluid class="app-page-container">
             <ScreenHeader
                 title="Controle de despesas"
                 subtitle="Cantinho Gestão · Financeiro"
@@ -572,8 +582,8 @@ function removeCategory(category: Category) {
                 ></v-card
             >
 
-            <v-dialog v-model="showDailyDialog" max-width="960">
-                <v-card rounded="xl">
+            <v-dialog v-model="showDailyDialog" max-width="1280">
+                <v-card rounded="lg" class="daily-dialog">
                     <v-card-title class="d-flex align-start ga-3 pa-4">
                         <v-avatar color="primary" variant="tonal" size="40"><v-icon icon="mdi-account-cash-outline" /></v-avatar>
                         <div class="flex-grow-1">
@@ -584,6 +594,7 @@ function removeCategory(category: Category) {
                     </v-card-title>
                     <v-divider />
                     <v-card-text class="pa-4">
+                        <v-text-field v-model="dailySearch" class="daily-search mb-3" density="compact" variant="outlined" prepend-inner-icon="mdi-magnify" placeholder="Buscar funcionário ou função..." hide-details />
                         <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3">
                             <div class="text-body-2 font-weight-medium">{{ selectedEmployees.length }} selecionados</div>
                             <div class="d-flex ga-1">
@@ -591,32 +602,32 @@ function removeCategory(category: Category) {
                                 <v-btn size="small" variant="text" @click="clearEmployeeSelection">Limpar</v-btn>
                             </div>
                         </div>
-                        <v-sheet rounded="lg" border class="pa-1">
+                        <v-sheet rounded="lg" border class="daily-employee-grid pa-2">
                             <v-row dense>
-                                <v-col v-for="employee in active_employees" :key="employee.id" cols="12" sm="6" md="4">
-                                    <v-list-item rounded="lg" density="compact" class="px-1" :active="selectedEmployeeIds.includes(employee.id)" @click="toggleEmployee(employee.id)">
-                                        <template #prepend>
-                                            <v-checkbox-btn size="small" :model-value="selectedEmployeeIds.includes(employee.id)" color="primary" @click.stop="toggleEmployee(employee.id)" />
-                                        </template>
-                                        <v-list-item-title class="text-body-2 font-weight-medium">{{ employee.full_name }}</v-list-item-title>
-                                        <v-list-item-subtitle class="text-caption">{{ employee.primary_role }}</v-list-item-subtitle>
-                                        <template #append>
-                                            <span class="text-body-2 font-weight-medium" :class="employee.daily_rate === null ? 'text-medium-emphasis' : 'text-primary'">{{ employee.daily_rate === null ? 'Sem valor' : money(employee.daily_rate) }}</span>
-                                        </template>
-                                    </v-list-item>
+                                <v-col v-for="employee in filteredDailyEmployees" :key="employee.id" cols="12" sm="6" md="3">
+                                    <v-card rounded="lg" variant="tonal" class="daily-employee-card pa-2" :class="{ 'daily-employee-card--selected': selectedEmployeeIds.includes(employee.id) }" @click="toggleEmployee(employee.id)">
+                                        <div class="d-flex align-start ga-1">
+                                            <v-checkbox-btn size="x-small" :model-value="selectedEmployeeIds.includes(employee.id)" color="success" @click.stop="toggleEmployee(employee.id)" />
+                                            <div class="daily-employee-copy">
+                                        <div class="daily-employee-name">{{ employee.full_name }}</div>
+                                        <div class="daily-employee-role">{{ employee.primary_role }}</div>
+                                        <div class="daily-employee-rate" :class="employee.daily_rate === null ? 'text-medium-emphasis' : 'text-primary'">{{ employee.daily_rate === null ? 'Sem diária' : money(employee.daily_rate) }}</div>
+                                            </div>
+                                        </div>
+                                    </v-card>
                                 </v-col>
                             </v-row>
                         </v-sheet>
                         <v-alert v-if="employeesWithoutRate" class="mt-4" density="compact" type="warning" variant="tonal">
                             {{ employeesWithoutRate }} funcionário(s) selecionado(s) sem valor de diária. Eles não serão somados ao total.
                         </v-alert>
-                        <v-sheet rounded="lg" color="surface-variant" class="d-flex align-center justify-space-between ga-3 pa-4 mt-4">
+                        <v-sheet rounded="lg" color="surface-variant" class="daily-summary d-flex align-center justify-space-between ga-3 pa-3 mt-3">
                             <div><div class="text-caption text-medium-emphasis">Total das diárias selecionadas</div><div class="text-body-2">{{ selectedEmployees.length }} funcionário(s)</div></div>
-                            <strong class="text-h6 text-primary">{{ money(dailyTotal) }}</strong>
+                            <strong class="text-subtitle-1 text-primary">{{ money(dailyTotal) }}</strong>
                         </v-sheet>
                     </v-card-text>
                     <v-divider />
-                    <v-card-actions class="pa-4"><v-spacer /><v-btn variant="text" @click="showDailyDialog = false">Cancelar</v-btn><v-btn color="primary" :disabled="!selectedEmployees.length" prepend-icon="mdi-arrow-right" @click="useDailyExpense">Usar na despesa</v-btn></v-card-actions>
+                    <v-card-actions class="daily-dialog-actions px-4 pb-4 pt-3"><v-spacer /><v-btn size="small" variant="text" @click="showDailyDialog = false">Cancelar</v-btn><v-btn size="small" color="success" variant="flat" :disabled="!selectedEmployees.length" prepend-icon="mdi-check" @click="useDailyExpense">Adicionar diárias</v-btn></v-card-actions>
                 </v-card>
             </v-dialog>
 

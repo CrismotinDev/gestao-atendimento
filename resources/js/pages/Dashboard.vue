@@ -43,7 +43,7 @@ function duration(seconds: number | null) {
 </script>
 
 <template>
-    <v-container fluid class="dashboard-page pa-0 px-3 pt-3 pb-4 px-md-7">
+    <v-container fluid class="dashboard-page app-page-container">
         <ScreenHeader title="Monitoramento do Restaurante" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-check">
             <template #actions>
                 <span class="text-h6 font-weight-bold">{{ new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}</span>
@@ -88,6 +88,7 @@ function duration(seconds: number | null) {
 .chart-panel { min-height: 220px; margin-bottom: 8px; }.chart { align-items: end; display: flex; gap: 24px; height: 145px; justify-content: space-around; margin-top: 12px; padding: 0 12px; }.chart-column { align-items: center; display: flex; flex: 1; flex-direction: column; height: 100%; justify-content: end; }.bars { align-items: end; display: flex; gap: 3px; height: 100%; }.bar { border-radius: 5px 5px 2px 2px; display: block; min-height: 4px; width: 28px; }.attended { background: #ee8b4b; }.arrivals-bar { background: #6396dd; }.chart-column > span { color: #b6c0ce; font-size: 12px; margin-top: 9px; }
 .chart-tooltip { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }.chart-tooltip strong { color: #fff; font-size: 13px; }
 .alert-panel { background: #3c252a; border: 1px solid #a84e54; border-radius: 9px; padding: 10px; }.alert-panel h2 { color: #f2c6c7; }.alert-panel p { color: #f5d0b8; font-size: 11px; margin: 5px 0; }
+.metric { background: rgba(29, 42, 61, 0.45); border: 1px solid rgba(59, 72, 92, 0.75); border-radius: 12px; min-height: 84px; padding: 10px; }.metric .v-icon { font-size: 20px; }.metric strong { font-size: 22px; line-height: 1; }.metric span { font-size: 12px; }
 @media (max-width: 1100px) { .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .metric-grid, .two-columns { grid-template-columns: 1fr; }.chart { gap: 6px; padding: 0; }.bar { width: 17px; }.section-title { align-items: flex-start; flex-direction: column; gap: 4px; } }
 </style>

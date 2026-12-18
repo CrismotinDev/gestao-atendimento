@@ -80,7 +80,7 @@ watch(() => props.active_list?.id, resetItem);
 </script>
 
 <template>
-    <v-container fluid class="purchases-page pa-0 px-3 pt-3 pb-4 px-md-7">
+    <v-container fluid class="purchases-page app-page-container">
         <ScreenHeader title="Compras" subtitle="Cantinho Gestão · Lista de compras" icon="mdi-cart-outline"><template #actions><v-select v-if="lists.length" :model-value="active_list?.id" :items="lists" item-title="name" item-value="id" label="Lista" variant="outlined" density="compact" hide-details class="list-selector" @update:model-value="selectList" /><v-btn v-if="active_list" icon="mdi-pencil-outline" size="small" variant="text" aria-label="Editar lista" @click="editList" /><v-btn v-if="active_list" icon="mdi-content-copy" size="small" variant="text" aria-label="Duplicar lista" @click="openDuplicate" /><v-btn v-if="active_list?.status === 'Aberta'" icon="mdi-check" size="small" color="success" variant="text" aria-label="Finalizar lista" @click="completeList('Concluída')" /><v-btn v-if="active_list" icon="mdi-delete-outline" size="small" color="error" variant="text" aria-label="Excluir lista" @click="removeList" /><v-btn size="small" color="primary" prepend-icon="mdi-plus" @click="newList">Nova lista</v-btn></template></ScreenHeader>
 
         <div v-if="active_list" class="purchase-content">

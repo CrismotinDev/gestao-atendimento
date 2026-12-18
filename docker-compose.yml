@@ -1,0 +1,36 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cantinho_app
+    env_file:
+      - .env.docker
+    ports:
+      - "8050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - storage_data:/var/www/storage
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    container_name: cantinho_postgres
+    environment:
+      POSTGRES_DB: cantinho_gestao
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cantinho_gestao"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  storage_data:

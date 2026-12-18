@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-    <v-container fluid class="pa-0 px-3 pt-3 pb-6 px-md-7">
+    <v-container fluid class="app-page-container">
         <ScreenHeader title="Início" subtitle="Cantinho Gestão · Módulos disponíveis" icon="mdi-home-outline" />
         <v-card rounded="xl" color="surface" class="pa-4 pa-md-6">
             <div class="text-h6 font-weight-medium mb-1">Olá, {{ $page.props.auth.user?.name }}</div>

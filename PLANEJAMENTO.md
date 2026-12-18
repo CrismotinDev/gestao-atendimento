@@ -113,3 +113,11 @@
 - Menu lateral filtrado conforme as permissões liberadas.
 - Rotas de consulta e alteração protegidas por middleware no backend.
 - Usuários ainda sem configuração explícita mantêm o acesso legado completo para evitar bloqueio dos usuários existentes.
+
+## Etapa 07 — Empacotamento com Docker
+
+- Ambiente Docker com PHP 8.3, Apache e PostgreSQL 16.
+- Build automático dos assets Vue/Vite durante a criação da imagem.
+- Persistência do banco e dos arquivos enviados em volumes Docker.
+- Scripts para iniciar e parar o sistema no Windows.
+- Documentação para instalação local e acesso pela rede.

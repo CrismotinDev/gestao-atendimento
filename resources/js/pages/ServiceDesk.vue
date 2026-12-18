@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Atendimento do Salão" />
 
-    <v-container fluid :class="tvMode ? 'pa-0' : 'pa-0 px-3 pt-3 pb-4 px-md-7'">
+    <v-container fluid :class="tvMode ? 'pa-0' : 'app-page-container'">
         <ScreenHeader v-if="!tvMode" title="Atendimento do Salão" subtitle="Cantinho Gestão · Visão operacional" icon="mdi-account-group">
             <template #actions>
                 <div class="text-h6 font-weight-bold">{{ currentTime }}</div>

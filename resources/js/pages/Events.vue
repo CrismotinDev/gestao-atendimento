@@ -169,7 +169,7 @@ async function shareContract() {
 </script>
 
 <template>
-    <v-container fluid class="pa-0 px-3 pt-3 pb-6 px-md-7">
+    <v-container fluid class="app-page-container">
         <ScreenHeader title="Central de eventos" subtitle="Cantinho Gestão · Eventos particulares" icon="mdi-calendar-star">
             <template #actions><v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">Novo evento</v-btn></template>
         </ScreenHeader>

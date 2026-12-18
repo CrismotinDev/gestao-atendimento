@@ -24,6 +24,23 @@ function statusLabel(status: ReceptionTable['status']) {
             : 'Ocupada';
 }
 
+function statusDetail(table: ReceptionTable) {
+    if (table.status === 'livre') return 'Disponível agora';
+    if (table.customer) return table.customer;
+    if (table.status === 'aguardando-atendimento') return 'Aguardando atendimento';
+    return `${table.capacity} lugares`;
+}
+
+function statusColor(status: ReceptionTable['status']) {
+    return status === 'livre'
+        ? 'success'
+        : status === 'reservada'
+          ? 'info'
+          : status === 'aguardando-atendimento'
+            ? 'warning'
+            : 'error';
+}
+
 const filteredTables = computed(() => props.tables.filter((table) => {
     const matchesSearch = !props.search || String(table.id).includes(props.search);
     const status = visualStatus(table.status);
@@ -38,7 +55,7 @@ const filteredTables = computed(() => props.tables.filter((table) => {
 
 <template>
     <v-card rounded="lg">
-        <v-card-text class="px-2 py-1">
+        <v-card-text v-if="false" class="px-2 py-1">
             <div class="text-subtitle-2 font-weight-bold">Mapa de mesas</div>
             <div class="text-caption text-medium-emphasis">50 mesas · visão operacional</div>
         </v-card-text>
@@ -56,16 +73,91 @@ const filteredTables = computed(() => props.tables.filter((table) => {
             <v-chip color="warning" size="x-small" variant="tonal">Aguardando atendimento</v-chip>
             <v-chip color="error" size="x-small" variant="tonal">Ocupada</v-chip>
         </div>
-        <v-row v-if="filteredTables.length" dense class="px-4 pb-4">
-            <v-col v-for="table in filteredTables" :key="table.id" cols="auto" class="px-1">
-                <v-btn width="104" height="64" rounded="lg" :aria-label="`Abrir detalhes da mesa ${table.id}`" :color="visualStatus(table.status) === 'livre' ? 'success' : visualStatus(table.status) === 'reservada' ? 'info' : visualStatus(table.status) === 'aguardando-atendimento' ? 'warning' : 'error'" variant="tonal" class="text-none" @click="emit('select', table)">
-                    <span class="d-flex flex-column align-center">
-                        <strong class="text-body-2">{{ String(table.id).padStart(2, '0') }}</strong>
-                        <span class="text-caption">{{ statusLabel(table.status) }}</span>
-                    </span>
-                </v-btn>
-            </v-col>
-        </v-row>
+        <div v-if="filteredTables.length" class="table-grid px-4 pb-4">
+            <v-btn
+                v-for="table in filteredTables"
+                :key="table.id"
+                :aria-label="`Abrir detalhes da mesa ${table.id}`"
+                :color="statusColor(table.status)"
+                variant="tonal"
+                rounded="xl"
+                class="table-card text-none"
+                @click="emit('select', table)"
+            >
+                <span class="table-card-content">
+                    <span class="table-card-label">MESA</span>
+                    <strong class="table-card-number">{{ String(table.id).padStart(2, '0') }}</strong>
+                    <span class="table-card-status">{{ statusLabel(table.status) }}</span>
+                    <span class="table-card-detail">{{ statusDetail(table) }}</span>
+                </span>
+            </v-btn>
+        </div>
         <v-empty-state v-else title="Nenhuma mesa encontrada" class="py-8" />
     </v-card>
 </template>
+
+<style scoped>
+.table-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+    gap: 10px;
+}
+
+.table-card {
+    min-height: 112px;
+    padding: 12px 10px !important;
+}
+
+.table-card :deep(.v-btn__content) {
+    width: 100%;
+    height: 100%;
+}
+
+.table-card-content {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+}
+
+.table-card-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    opacity: 0.82;
+}
+
+.table-card-number {
+    margin: 4px 0 3px;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.table-card-status {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.table-card-detail {
+    max-width: 100%;
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: 11px;
+    opacity: 0.82;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .table-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+</style>

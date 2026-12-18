@@ -146,6 +146,15 @@ class ReceptionController extends Controller
     public function receptionData(): JsonResponse
     {
         return response()->json([
+            'reservations' => Reservation::query()
+                ->whereDate('reservation_date', today())
+                ->whereIn('status', ['Aguardando', 'Confirmada', 'Chegou'])
+                ->orderBy('reservation_time')
+                ->get(),
+            'waiting_queue' => WaitingGuest::query()
+                ->where('status', 'Aguardando')
+                ->orderBy('arrived_at')
+                ->get(),
             'table_states' => DiningTable::query()
                 ->orderBy('table_number')
                 ->get(['id', 'table_number', 'capacity', 'status']),
@@ -255,6 +264,7 @@ class ReceptionController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'reservation_time' => ['required', 'date_format:H:i'],
             'people' => ['required', 'integer', 'min:1', 'max:100'],
+            'observations' => ['nullable', 'string', 'max:500'],
             'arrive_now' => ['sometimes', 'boolean'],
             'table_id' => [
                 'required_if:arrive_now,1',
@@ -521,6 +531,19 @@ class ReceptionController extends Controller
         return to_route('reception')->with('success', 'Cliente acomodado.');
     }
 
+    public function destroyWaitingGuest(Request $request, WaitingGuest $waitingGuest): RedirectResponse|JsonResponse
+    {
+        abort_unless($waitingGuest->status === 'Aguardando', 422, 'Este cliente não está mais aguardando na fila.');
+
+        $waitingGuest->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['deleted' => true]);
+        }
+
+        return to_route('reception')->with('success', 'Cliente removido da fila.');
+    }
+
     public function accommodateReservation(Request $request, Reservation $reservation): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
@@ -565,6 +588,7 @@ class ReceptionController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'reservation_time' => ['required', 'date_format:H:i'],
             'people' => ['required', 'integer', 'min:1', 'max:100'],
+            'observations' => ['nullable', 'string', 'max:500'],
             'table_id' => [
                 'nullable',
                 'integer',

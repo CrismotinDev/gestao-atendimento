@@ -8,6 +8,7 @@ export type Reservation = {
     name: string;
     phone: string;
     people: number;
+    observations?: string;
     status: ReservationStatus;
     tableId?: number;
     tableIds?: number[];

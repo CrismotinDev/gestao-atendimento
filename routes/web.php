@@ -61,6 +61,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('reservas', [ReceptionController::class, 'store'])->name('reservations.store');
     Route::post('fila-espera', [ReceptionController::class, 'storeWaitingGuest'])->name('waiting-guests.store');
     Route::post('fila-espera/{waitingGuest}/acomodar', [ReceptionController::class, 'accommodateWaitingGuest'])->name('waiting-guests.accommodate');
+    Route::delete('fila-espera/{waitingGuest}', [ReceptionController::class, 'destroyWaitingGuest'])->name('waiting-guests.destroy');
     Route::post('reservas/{reservation}/acomodar', [ReceptionController::class, 'accommodateReservation'])->name('reservations.accommodate');
     Route::put('reservas/{reservation}', [ReceptionController::class, 'update'])->name('reservations.update');
     Route::delete('reservas/{reservation}', [ReceptionController::class, 'destroy'])->name('reservations.destroy');

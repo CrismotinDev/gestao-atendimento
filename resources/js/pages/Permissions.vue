@@ -51,7 +51,7 @@ function save() {
 </script>
 
 <template>
-    <v-container fluid class="pa-0 px-3 pt-3 pb-6 px-md-7">
+    <v-container fluid class="app-page-container">
         <ScreenHeader title="Permissões de acesso" subtitle="Cantinho Gestão · Controle por usuário" icon="mdi-shield-account-outline">
             <template #actions><v-chip color="info" variant="tonal" prepend-icon="mdi-lock-outline">Acesso individual</v-chip></template>
         </ScreenHeader>

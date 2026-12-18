@@ -13,6 +13,7 @@ class Reservation extends Model
         'phone',
         'people',
         'table_id',
+        'observations',
         'status',
     ];
 

@@ -1,0 +1,570 @@
+.app-page-container {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 24px 32px !important;
+}
+
+/* Ícones laranja seguem o padrão principal usado na tela Reservas e fila. */
+.v-icon.text-primary,
+.v-icon.text-secondary {
+    color: #f06b24 !important;
+}
+
+/* Ícones dentro do quadrado laranja permanecem brancos, como no padrão de referência. */
+.v-avatar.bg-primary .v-icon,
+.v-avatar.bg-secondary .v-icon {
+    color: #ffffff !important;
+}
+
+/* Padrão visual compartilhado para todos os diálogos da aplicação. */
+.v-dialog .v-overlay__content > .v-card {
+    overflow: hidden;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.14) !important;
+    background: rgb(var(--v-theme-surface)) !important;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34) !important;
+}
+
+.v-dialog .v-card-title {
+    color: rgb(var(--v-theme-on-surface));
+    letter-spacing: 0;
+}
+
+.v-dialog .v-card-actions {
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+    background: rgba(var(--v-theme-surface-variant), 0.18);
+}
+
+.v-dialog .v-btn--variant-flat.v-btn--color-info,
+.v-dialog .v-btn--variant-outlined.v-btn--color-info {
+    font-weight: 700;
+}
+
+/* Dentro de modais, a ação principal usa o azul de interação, não o laranja da marca. */
+.v-dialog .v-btn--variant-flat.v-btn--color-primary {
+    background: rgb(var(--v-theme-info)) !important;
+    color: rgb(var(--v-theme-on-info)) !important;
+}
+
+.reservation-choice-actions .v-btn {
+    min-width: 0 !important;
+    flex: 1 1 0;
+    white-space: normal;
+    line-height: 1.2;
+}
+
+.reservation-choice-buttons {
+    min-width: 0;
+}
+
+.table-detail-modal {
+    max-width: 1100px;
+    color: #edf3fb !important;
+    background: #1a293b !important;
+    font-family: 'Instrument Sans', Arial, sans-serif;
+}
+
+.table-detail-modal .v-card-text {
+    color: #edf3fb;
+}
+
+.table-detail-modal .v-avatar {
+    color: #9abcf0 !important;
+    background: rgba(99, 150, 221, 0.18) !important;
+}
+
+.table-detail-modal .v-divider {
+    border-color: rgba(220, 230, 243, 0.18) !important;
+}
+
+.table-detail-modal .table-detail-reservation {
+    background: #203147 !important;
+}
+
+.table-detail-modal .table-detail-waiting {
+    color: #f28a3b !important;
+    background: rgba(220, 92, 25, 0.2) !important;
+}
+
+.table-detail-modal .table-detail-actions .v-btn--variant-flat.v-btn--color-success {
+    color: #9bd9bd !important;
+    background: #194b3e !important;
+    border: 1px solid #34745f;
+}
+
+.table-detail-modal .table-detail-actions .v-btn--variant-text {
+    color: #94a5b9 !important;
+}
+
+.table-detail-modal .text-info {
+    color: #91b7ef !important;
+}
+
+.table-detail-modal .text-medium-emphasis,
+.table-detail-modal .text-caption,
+.table-detail-modal .text-body-2,
+.table-detail-modal .text-body-1,
+.table-detail-modal .text-subtitle-1,
+.table-detail-modal strong {
+    color: #f1f5fb !important;
+    opacity: 1 !important;
+}
+
+.table-detail-modal .table-detail-waiting,
+.table-detail-modal .table-detail-waiting .v-icon {
+    color: #f28a3b !important;
+}
+
+.table-detail-modal .table-detail-actions .v-btn--variant-text {
+    color: #aab8c9 !important;
+}
+
+.table-detail-modal .text-info {
+    color: #91b7ef !important;
+}
+
+.table-detail-reservation {
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+
+.table-detail-actions .v-btn {
+    min-height: 42px;
+}
+
+.arrival-confirm-modal .arrival-confirm-heading {
+    border-bottom: 0 !important;
+}
+
+.arrival-confirm-modal {
+    font-size: 0.875rem;
+}
+
+.arrival-confirm-modal .arrival-confirm-heading .text-subtitle-1 {
+    font-size: 1rem !important;
+    line-height: 1.2;
+}
+
+.arrival-confirm-modal .arrival-confirm-heading .text-caption {
+    font-size: 0.7rem !important;
+}
+
+.arrival-confirm-modal .arrival-confirm-content .text-body-1 {
+    font-size: 0.95rem !important;
+}
+
+.arrival-confirm-modal .arrival-confirm-content .text-caption {
+    font-size: 0.72rem !important;
+}
+
+.arrival-confirm-modal .arrival-destination-card .text-body-2 {
+    font-size: 0.9rem !important;
+}
+
+.arrival-confirm-modal .arrival-confirm-actions .v-btn {
+    font-size: 0.82rem !important;
+}
+
+.arrival-confirm-modal .arrival-confirm-heading .v-avatar {
+    color: #77d29c !important;
+    background: rgba(36, 115, 82, 0.34) !important;
+}
+
+.arrival-confirm-modal .arrival-destination-card {
+    background: #203147 !important;
+    border: 1px solid rgba(145, 183, 239, 0.22);
+}
+
+.arrival-confirm-modal .arrival-destination-card .v-btn {
+    color: #a9c8ef !important;
+    border-color: rgba(169, 200, 239, 0.45) !important;
+}
+
+.arrival-confirm-modal .arrival-confirm-actions .v-btn--variant-flat.v-btn--color-success {
+    color: #9bd9bd !important;
+    background: #194b3e !important;
+    border: 1px solid #34745f;
+}
+
+.queue-modal .v-avatar {
+    color: #f4b36a !important;
+    background: rgba(103, 69, 39, 0.55) !important;
+}
+
+.queue-modal .text-subtitle-1 {
+    font-size: 1rem !important;
+    line-height: 1.25 !important;
+}
+
+.queue-modal .text-caption {
+    font-size: 0.78rem !important;
+    line-height: 1.3 !important;
+}
+
+.queue-modal .v-card-title {
+    padding-top: 16px !important;
+    padding-bottom: 12px !important;
+}
+
+.queue-modal .v-card-text {
+    font-size: 0.85rem;
+}
+
+.queue-modal .v-label,
+.queue-modal .v-field-label {
+    font-size: 0.78rem !important;
+}
+
+.queue-modal .v-field input {
+    font-size: 0.9rem !important;
+}
+
+.queue-modal-hint {
+    color: #d8e0eb;
+    background: rgba(52, 64, 84, 0.62);
+    font-size: 0.78rem;
+}
+
+.queue-modal .table-detail-actions .v-btn--variant-flat.v-btn--color-warning {
+    color: #fff !important;
+    background: #c96d2e !important;
+}
+
+/* Formulario de reserva compacto e consistente em todas as telas. */
+.reservation-form-modal {
+    max-width: 640px;
+}
+
+.daily-employee-grid {
+    background: rgba(28, 45, 66, 0.42) !important;
+}
+
+.daily-dialog {
+    width: min(1280px, calc(100vw - 48px)) !important;
+    max-width: 1280px !important;
+    margin: 0 auto;
+    max-height: calc(100vh - 32px) !important;
+    display: flex !important;
+    flex-direction: column;
+    color: #edf3fb !important;
+}
+
+.daily-dialog .v-card-text {
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+}
+
+.daily-dialog .v-card-title,
+.daily-dialog .v-card-actions {
+    flex: 0 0 auto;
+}
+
+.daily-dialog .v-card-title {
+    padding: 12px 14px !important;
+}
+
+.daily-dialog .text-h6 {
+    font-size: 0.95rem !important;
+    line-height: 1.2 !important;
+}
+
+.daily-dialog .text-caption {
+    font-size: 0.7rem !important;
+}
+
+.daily-dialog .v-card-text {
+    padding: 12px 14px !important;
+}
+
+.daily-employee-card {
+    height: 58px !important;
+    min-height: 58px !important;
+    cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    background: rgba(34, 53, 77, 0.78) !important;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    color: #edf3fb !important;
+    overflow: hidden;
+}
+
+.daily-employee-card .v-card__prepend,
+.daily-employee-card .v-card-text,
+.daily-employee-card .v-card-title {
+    color: inherit !important;
+}
+
+.daily-employee-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+    margin-left: 0 !important;
+}
+
+.daily-employee-card .v-selection-control,
+.daily-employee-card .v-checkbox-btn {
+    flex: 0 0 28px !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    margin: 0 !important;
+}
+
+.daily-employee-card:hover {
+    border-color: rgba(147, 181, 236, 0.7) !important;
+}
+
+.daily-employee-card--selected {
+    border-color: rgba(91, 190, 137, 0.8) !important;
+    background: rgba(34, 91, 70, 0.48) !important;
+}
+
+.daily-employee-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #edf3fb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.daily-employee-role,
+.daily-employee-rate {
+    font-size: 0.7rem;
+    line-height: 1.25;
+}
+
+.daily-employee-rate {
+    margin-top: 3px;
+    font-weight: 700;
+}
+
+.daily-dialog-actions {
+    border-top: 1px solid rgba(var(--v-border-color), 0.65);
+}
+
+.reservation-form-modal .v-card-text {
+    overflow: visible;
+}
+
+.reservation-form-title {
+    color: #f4f7fb;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    font-weight: 700;
+}
+
+.reservation-form-date {
+    color: rgba(226, 232, 240, 0.72);
+    font-size: 0.82rem;
+    line-height: 1.35;
+}
+
+.reservation-form-fields {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.reservation-form-fields .reservation-field-time {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.reservation-form-fields .reservation-field-people {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.reservation-form-fields .reservation-field-table {
+    grid-column: 3 / span 2;
+    grid-row: 1;
+}
+
+.reservation-form-modal .v-field {
+    border-radius: 8px !important;
+}
+
+.reservation-form-modal .v-card-actions {
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+@media (max-width: 600px) {
+    .reservation-form-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .reservation-form-fields .reservation-field-time,
+    .reservation-form-fields .reservation-field-people,
+    .reservation-form-fields .reservation-field-table {
+        grid-column: span 1;
+        grid-row: auto;
+    }
+}
+
+.client-arrived-button .v-btn__content {
+    font-size: 0;
+}
+
+.client-arrived-button .v-btn__content::after {
+    content: 'Cliente chegou';
+    font-size: 0.875rem;
+}
+
+.reserve-button .v-btn__content {
+    font-size: 0;
+}
+
+.reserve-button .v-btn__content::after {
+    content: 'Reservar';
+    font-size: 0.875rem;
+}
+
+.reservations-dashboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 0 0 8px;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.65);
+}
+
+.reservations-dashboard-indicators {
+    margin-bottom: 12px;
+}
+
+.reservations-dashboard-indicators .indicator-card {
+    min-height: 92px;
+    padding: 12px;
+}
+
+.reservations-dashboard-indicators .indicator-card strong {
+    font-size: 24px;
+}
+
+.reservations-dashboard-indicators .indicator-card span {
+    white-space: normal;
+}
+
+.waiting-available {
+    background: rgba(46, 145, 103, 0.22) !important;
+}
+
+.reservation-dashboard {
+    background: rgba(28, 45, 66, 0.72) !important;
+}
+
+.reservation-dashboard .reservation-card {
+    background: rgba(34, 53, 77, 0.88) !important;
+    border: 0 !important;
+}
+
+.reservation-dashboard .reservation-confirm {
+    min-width: 0;
+    padding-inline: 8px !important;
+    color: #9bd9bd !important;
+    border-color: rgba(91, 190, 137, 0.45) !important;
+}
+
+.reservations-view {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: calc(100vh - 64px);
+    margin: 0 !important;
+    padding: 12px 24px 24px !important;
+    background: #0f1929 !important;
+    border: 0;
+    border-radius: 0;
+}
+
+.reservations-dashboard-header .v-avatar {
+    color: #fff !important;
+    background: #d96d2d !important;
+}
+
+.reservations-dashboard-header .v-chip {
+    color: #66d39b !important;
+    background: rgba(22, 105, 72, 0.42) !important;
+}
+
+.reservations-dashboard-indicators {
+    padding: 12px 14px 10px !important;
+    background: rgb(var(--v-theme-surface-variant), 0.28) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.65) !important;
+}
+
+.reservations-dashboard-indicators .indicator-grid {
+    gap: 8px;
+}
+
+.reservations-dashboard-indicators .indicator-card {
+    min-height: 84px;
+    padding: 10px !important;
+    background: rgba(var(--v-theme-surface), 0.45) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.75) !important;
+    border-radius: 12px !important;
+    justify-content: space-between;
+}
+
+.reservations-dashboard-indicators .indicator-card strong {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.reservations-dashboard-indicators .indicator-card span {
+    color: rgba(var(--v-theme-on-surface), 0.82) !important;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.reservations-dashboard-indicators .indicator-card .v-icon {
+    font-size: 20px !important;
+}
+
+.reservations-view .reservation-dashboard,
+.reservations-view .v-row > .v-col > .v-card {
+    background: #1b2a3e !important;
+    border: 0 !important;
+}
+
+.reservations-view .reservation-card {
+    background: #22344b !important;
+}
+
+.reservations-view .reservation-card .v-avatar {
+    background: rgba(78, 119, 169, 0.34) !important;
+    color: #96bbed !important;
+}
+
+.reservations-view .reservation-card .text-warning {
+    color: #f3b45d !important;
+}
+
+.reservations-view .reservation-confirm {
+    background: #1b523f !important;
+    border: 0 !important;
+    color: #8fd8b1 !important;
+}
+
+.reservations-view .v-row > .v-col:nth-child(2) .v-card {
+    background: #1b2a3e !important;
+}
+
+.reservations-view .v-row > .v-col:nth-child(2) .v-card .v-avatar {
+    background: #59412d !important;
+    color: #f4ae57 !important;
+}
+
+.reservations-view .v-row > .v-col:nth-child(2) .v-card .v-btn {
+    background: #5a4028 !important;
+    color: #f0b16a !important;
+}
+
+@media (max-width: 960px) {
+    .app-page-container {
+        padding: 12px 24px 28px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .app-page-container {
+        padding: 12px 12px 24px !important;
+    }
+}

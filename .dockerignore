@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+vendor
+.env
+.env.*
+!.env.docker.example
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+public/hot
+docker-compose*.yml
+Dockerfile

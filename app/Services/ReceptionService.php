@@ -59,10 +59,12 @@ class ReceptionService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $isReservation = $sourceTable->status === 'reservada';
+
             abort_unless(
-                in_array($sourceTable->status, ['ocupada', 'aguardando-atendimento', 'limpeza'], true),
+                in_array($sourceTable->status, ['reservada', 'ocupada', 'aguardando-atendimento', 'limpeza'], true),
                 422,
-                'Apenas mesas ocupadas podem ser transferidas.',
+                'Esta mesa não pode ser transferida no momento.',
             );
             abort_unless($targetTable->status === 'livre', 422, 'A mesa escolhida não está livre.');
 
@@ -75,12 +77,14 @@ class ReceptionService
             $reservation = Reservation::query()
                 ->whereDate('reservation_date', today())
                 ->where('table_id', $sourceTable->table_number)
-                ->where('status', 'Chegou')
+                ->whereIn('status', ['Aguardando', 'Confirmada', 'Chegou'])
                 ->lockForUpdate()
                 ->first();
             $sourceTable->update(['status' => 'livre']);
             $targetTable->update([
-                'status' => $queue?->status === 'Em atendimento' ? 'ocupada' : 'aguardando-atendimento',
+                'status' => $isReservation
+                    ? 'reservada'
+                    : ($queue?->status === 'Em atendimento' ? 'ocupada' : 'aguardando-atendimento'),
             ]);
             $queue?->update(['table_number' => $targetTable->table_number]);
             $reservation?->update(['table_id' => $targetTable->table_number]);

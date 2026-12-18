@@ -37,7 +37,7 @@ function saveCapacity(table: (typeof props.table_states)[number]) {
 <template>
     <Head title="Mapa de mesas" />
 
-    <v-container fluid class="pa-0 px-3 pt-3 pb-4 px-md-7">
+    <v-container fluid class="app-page-container">
         <ScreenHeader title="Mapa de mesas" subtitle="Cantinho Gestão · Configuração operacional" icon="mdi-table-chair">
             <template #actions>
                 <v-chip color="primary" variant="tonal" prepend-icon="mdi-account-group-outline">

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { CalendarDays, ClipboardList, ConciergeBell, LayoutDashboard, LayoutGrid, Monitor, ShoppingCart, ShieldCheck, UsersRound, WalletCards } from '@lucide/vue';
 import NavMain from '@/components/NavMain.vue';
-import NavUser from '@/components/NavUser.vue';
 import type { NavItem } from '@/types';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -12,6 +11,7 @@ const page = usePage<{ auth: { user?: { username?: string | null }; permissions?
 const itemPermissions: Record<string, string> = {
     '/dashboard': 'dashboard.view',
     '/recepcao': 'reception.view',
+    '/recepcao?view=reservas': 'reception.view',
     '/atendimento-salao': 'service-desk.view',
     '/atendimento-salao?tv=1': 'tv.view',
     '/mapa-mesas': 'tables.view',
@@ -32,6 +32,7 @@ function visibleItems(items: NavItem[]): NavItem[] {
 const operationNavItems: NavItem[] = [
     { title: 'Monitoramento', href: '/dashboard', icon: LayoutDashboard },
     { title: 'Central de atendimento', href: '/recepcao', icon: ConciergeBell },
+    { title: 'Reservas e fila', href: '/recepcao?view=reservas', icon: CalendarDays },
     { title: 'Atendimento do salão', href: '/atendimento-salao', icon: ClipboardList },
     { title: 'Painel TV', href: '/atendimento-salao?tv=1', icon: Monitor },
     { title: 'Mapa de mesas', href: '/mapa-mesas', icon: LayoutGrid },
@@ -57,10 +58,10 @@ const visibleEventItems = computed(() => visibleItems(eventNavItems));
         :model-value="visible"
         :temporary="false"
         :scrim="false"
-        width="230"
+        width="260"
         @update:model-value="emit('update:visible', $event)"
     >
-        <v-list-item slim density="compact" class="px-2 py-3">
+        <v-list-item slim density="compact" class="app-sidebar-brand px-2 py-3">
             <template #prepend>
                 <v-icon icon="mdi-fire" color="primary" size="20" class="mr-n2" />
             </template>
@@ -86,7 +87,13 @@ const visibleEventItems = computed(() => visibleItems(eventNavItems));
             <div class="px-3 pt-2 pb-1 text-disabled"><small class="text-overline">EVENTOS</small></div>
             <NavMain :items="visibleEventItems" />
         </template>
-        <template #append><NavUser /></template>
     </v-navigation-drawer>
     <slot />
 </template>
+
+<style scoped>
+.app-sidebar-brand {
+    height: 64px;
+    min-height: 64px !important;
+}
+</style>

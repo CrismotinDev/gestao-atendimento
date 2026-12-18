@@ -137,7 +137,7 @@ function toggleActive() {
 </script>
 
 <template>
-    <v-container fluid class="pa-0 px-3 pt-3 pb-6 px-md-7">
+    <v-container fluid class="app-page-container">
         <ScreenHeader title="Cadastro de funcionários" subtitle="Cantinho Gestão · Equipe" icon="mdi-account-group-outline">
             <template #actions>
                 <v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">Novo funcionário</v-btn>
